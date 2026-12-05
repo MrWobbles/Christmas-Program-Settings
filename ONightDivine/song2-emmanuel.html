@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Song 2: O Come, O Come, Emmanuel (Hymn #66) — O Night Divine</title>
+  <link rel="stylesheet" href="../shared/shadow-play.css" />
+</head>
+<body>
+  <main class="stage" aria-label="Song 2: O Come, O Come, Emmanuel">
+    <div class="layer layer--bg bg-starry-night"></div>
+    <div class="layer layer--projection starfield" aria-hidden="true"></div>
+
+    <section class="lyrics-stage">
+      <header class="song-meta">
+        <div class="song-meta__title">O Come, O Come, Emmanuel (Hymn #66)</div>
+        <div class="song-meta__sub">Following Mary’s Prayer after the Annunciation</div>
+      </header>
+
+      <div class="verse-slides">
+        <article class="verse-slide is-active" data-start="12" aria-label="Verse 1">
+          <div class="verse-slide__label">Verse 1</div>
+          <p class="verse-slide__lines">
+            O come, O come, Emmanuel,<br />
+            And ransom captive Israel,<br />
+            That mourns in lonely exile here<br />
+            Until the Son of God appear.
+          </p>
+          <p class="verse-slide__refrain">
+            Rejoice! Rejoice! Emmanuel<br />
+            Shall come to thee, O Israel.
+          </p>
+        </article>
+
+        <article class="verse-slide" data-start="65" aria-label="Verse 2">
+          <div class="verse-slide__label">Verse 2</div>
+          <p class="verse-slide__lines">
+            O come, Thou Rod of Jesse, free<br />
+            Thine own from Satan's tyranny;<br />
+            From depths of hell Thy people save,<br />
+            And give them victory o'er the grave.
+          </p>
+          <p class="verse-slide__refrain">
+            Rejoice! Rejoice! Emmanuel<br />
+            Shall come to thee, O Israel.
+          </p>
+        </article>
+
+        <article class="verse-slide" data-start="115" aria-label="Verse 3">
+          <div class="verse-slide__label">Verse 3</div>
+          <p class="verse-slide__lines">
+            O come, Desire of nations, bind<br />
+            All peoples in one heart and mind;<br />
+            Bid envy, strife, and quarrels cease;<br />
+            Fill the whole world with heaven's peace.
+          </p>
+          <p class="verse-slide__refrain">
+            Rejoice! Rejoice! Emmanuel<br />
+            Shall come to thee, O Israel.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <div class="song-audio-bar">
+      <audio controls preload="none" src="../audio/O Come O Come Emmanuel.mp3" aria-label="O Come O Come Emmanuel audio"></audio>
+    </div>
+  </main>
+
+  <aside class="tech-hud is-hidden" aria-label="Song 2 Tech Notes">
+    <h2>Song 2: O Come, O Come, Emmanuel (Hymn #66)</h2>
+    <ul>
+      <li><strong>Placement:</strong> Immediately following Mary's prayer after the Annunciation (transitioning from Narrators 1 &amp; 2 to Narrators 3 &amp; 4).</li>
+      <li><strong>Timing (from 2025):</strong> <span class="js-timing-output"></span></li>
+      <li><strong>Word Timing:</strong> <code class="js-word-timing-output"></code></li>
+    </ul>
+    <div class="tech-controls">
+      <button type="button" class="tech-btn" data-action="mark-time">Mark Verse Time (T)</button>
+      <button type="button" class="tech-btn" data-action="mark-word">Mark Word (W)</button>
+      <button type="button" class="tech-btn" data-action="copy-words">Copy Words</button>
+      <button type="button" class="tech-btn" data-action="reset-words">Reset Words</button>
+    </div>
+  </aside>
+
+  <script type="module" src="../shared/scene-controls.js"></script>
+</body>
+</html>

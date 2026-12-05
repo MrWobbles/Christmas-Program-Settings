@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <rect width="1920" height="1080" fill="none"/>
+  <path d="M260 900 L260 400 L960 160 L1660 400 L1660 900" fill="none" stroke="#e7cba9" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+  <g opacity="0.28" font-family="Segoe UI, sans-serif" text-anchor="middle">
+    <text x="960" y="1015" fill="#e2e8f0" font-size="26" font-weight="600">[PLACEHOLDER] Scene 7 Set Piece: Full Cast Stable Framing</text>
+    <text x="960" y="1048" fill="#94a3b8" font-size="18">Stable framing Mary, Joseph, Baby, Animals, Shepherds, Angels, Magi</text>
+  </g>
+</svg>

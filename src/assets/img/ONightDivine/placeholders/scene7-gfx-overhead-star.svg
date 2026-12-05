@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <rect width="1920" height="1080" fill="none"/>
+  <polygon points="960,40 978,96 1034,114 978,132 960,188 942,132 886,114 942,96" fill="#fffbeb" opacity="0.95"/>
+  <g opacity="0.28" font-family="Segoe UI, sans-serif" text-anchor="middle">
+    <text x="960" y="1015" fill="#e2e8f0" font-size="26" font-weight="600">[PLACEHOLDER] Scene 7 Graphic: Overhead Nativity Star</text>
+    <text x="960" y="1048" fill="#94a3b8" font-size="18">Bright Star positioned directly overhead above stable</text>
+  </g>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <rect width="1920" height="1080" fill="none"/>
+  <polygon points="1360,80 1376,134 1430,150 1376,166 1360,220 1344,166 1290,150 1344,134" fill="#fffbeb" opacity="0.92"/>
+  <g opacity="0.28" font-family="Segoe UI, sans-serif" text-anchor="middle">
+    <text x="960" y="1015" fill="#e2e8f0" font-size="26" font-weight="600">[PLACEHOLDER] Scene 6 Graphic: Guiding Bright Star</text>
+    <text x="960" y="1048" fill="#94a3b8" font-size="18">Constant guide overhead for the Magi</text>
+  </g>
+</svg>

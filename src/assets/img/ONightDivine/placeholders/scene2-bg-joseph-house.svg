@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <rect width="1920" height="1080" fill="none"/>
+  <rect x="140" y="120" width="1640" height="840" fill="none" stroke="#94a3b8" stroke-width="3" stroke-dasharray="16 12" opacity="0.25"/>
+  <g opacity="0.28" font-family="Segoe UI, sans-serif" text-anchor="middle">
+    <text x="960" y="1015" fill="#e2e8f0" font-size="26" font-weight="600">[PLACEHOLDER] Scene 2 Background: Joseph House Interior</text>
+    <text x="960" y="1048" fill="#94a3b8" font-size="18">Interior of Joseph home at night / color shift</text>
+  </g>
+</svg>

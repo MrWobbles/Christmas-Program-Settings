@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scene 2: Joseph’s Dream — O Night Divine</title>
+  <link rel="stylesheet" href="../shared/shadow-play.css" />
+</head>
+<body>
+  <main class="stage" aria-label="Scene 2: Joseph’s Dream (Interior of Joseph’s House)">
+    <!-- Background Scene & Scene Transition: Interior of Joseph's home at night / Color shift projection -->
+    <div class="layer layer--bg bg-joseph-interior js-shift-bg" style="background-image: url('../img/ONightDivine/placeholders/joseph-house-inside.jpeg'); background-size: cover; background-position: center;"></div>
+
+    <!-- Lighting/Graphic Effect: Soft dream lighting burst for Gabriel's appearance -->
+    <div class="layer layer--effect light-burst light-burst--soft js-effect-layer" aria-hidden="true"></div>
+  </main>
+
+  <aside class="tech-hud is-hidden" aria-label="Scene 2 Tech Notes">
+    <h2>2. Joseph’s Dream (Interior of Joseph’s House)</h2>
+    <ul>
+      <li><strong>Background Scene:</strong> Interior of Joseph's home at night. <code>joseph-house-inside.jpeg</code></li>
+      <li><strong>Scene Transition:</strong> Color shift projection or simple interior structure shadow.</li>
+      <li><strong>Lighting/Graphic Effect:</strong> Soft dream lighting burst for Gabriel's appearance.</li>
+    </ul>
+    <div class="tech-controls">
+      <button type="button" class="tech-btn" data-action="shift">Toggle Color Shift</button>
+      <button type="button" class="tech-btn" data-action="effect">Toggle Dream Burst (Space / L)</button>
+    </div>
+  </aside>
+
+  <script type="module" src="../shared/scene-controls.js"></script>
+</body>
+</html>

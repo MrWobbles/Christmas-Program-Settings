@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <rect width="1920" height="1080" fill="none"/>
+  <path d="M0 820 Q460 720 960 810 T1920 770 L1920 1080 L0 1080 Z" fill="#07160f" opacity="0.92"/>
+  <g opacity="0.28" font-family="Segoe UI, sans-serif" text-anchor="middle">
+    <text x="960" y="1015" fill="#e2e8f0" font-size="26" font-weight="600">[PLACEHOLDER] Scene 5 Background: Shepherds Field</text>
+    <text x="960" y="1048" fill="#94a3b8" font-size="18">Open grassy hills/field under deep starry night sky</text>
+  </g>
+</svg>

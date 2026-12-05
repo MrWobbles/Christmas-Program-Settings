@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Song 1: Amazing Grace (Hymn #258) — O Night Divine</title>
+  <link rel="stylesheet" href="../shared/shadow-play.css" />
+</head>
+<body>
+  <main class="stage" aria-label="Song 1: Amazing Grace">
+    <div class="layer layer--bg bg-starry-night"></div>
+    <div class="layer layer--projection starfield" aria-hidden="true"></div>
+
+    <section class="lyrics-stage">
+      <header class="song-meta">
+        <div class="song-meta__title">Amazing Grace (Hymn #258)</div>
+        <div class="song-meta__sub">Opening Prelude</div>
+      </header>
+
+      <div class="verse-slides">
+        <article class="verse-slide is-active" data-start="0" aria-label="Verse 1">
+          <div class="verse-slide__label">Verse 1</div>
+          <p class="verse-slide__lines">
+            Amazing grace! How sweet the sound<br />
+            That saved a wretch like me!<br />
+            I once was lost, but now am found;<br />
+            Was blind, but now I see.
+          </p>
+        </article>
+
+        <article class="verse-slide" data-start="25" aria-label="Verse 2">
+          <div class="verse-slide__label">Verse 2</div>
+          <p class="verse-slide__lines">
+            'Twas grace that taught my heart to fear,<br />
+            And grace my fears relieved;<br />
+            How precious did that grace appear<br />
+            The hour I first believed!
+          </p>
+        </article>
+
+        <article class="verse-slide" data-start="50" aria-label="Verse 3">
+          <div class="verse-slide__label">Verse 3</div>
+          <p class="verse-slide__lines">
+            Through many dangers, toils, and snares,<br />
+            I have already come;<br />
+            'Tis grace hath brought me safe thus far,<br />
+            And grace will lead me home.
+          </p>
+        </article>
+
+        <article class="verse-slide" data-start="75" aria-label="Verse 4">
+          <div class="verse-slide__label">Verse 4</div>
+          <p class="verse-slide__lines">
+            When we've been there ten thousand years,<br />
+            Bright shining as the sun,<br />
+            We've no less days to sing God's praise<br />
+            Than when we've first begun.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <div class="song-audio-bar">
+      <audio controls preload="none" src="../audio/Amazing Grace.mp3" aria-label="Amazing Grace audio"></audio>
+    </div>
+  </main>
+
+  <aside class="tech-hud is-hidden" aria-label="Song 1 Tech Notes">
+    <h2>Song 1: Amazing Grace (Hymn #258)</h2>
+    <ul>
+      <li><strong>Placement:</strong> Opening prelude before the play begins.</li>
+      <li><strong>Audio:</strong> Place <code>src/assets/audio/Amazing Grace.mp3</code> to enable auto-advance.</li>
+      <li><strong>Timing:</strong> <span class="js-timing-output"></span></li>
+      <li><strong>Word Timing:</strong> <code class="js-word-timing-output"></code></li>
+    </ul>
+    <div class="tech-controls">
+      <button type="button" class="tech-btn" data-action="mark-time">Mark Verse Time (T)</button>
+      <button type="button" class="tech-btn" data-action="mark-word">Mark Word (W)</button>
+      <button type="button" class="tech-btn" data-action="copy-words">Copy Words</button>
+      <button type="button" class="tech-btn" data-action="reset-words">Reset Words</button>
+    </div>
+  </aside>
+
+  <script type="module" src="../shared/scene-controls.js"></script>
+</body>
+</html>

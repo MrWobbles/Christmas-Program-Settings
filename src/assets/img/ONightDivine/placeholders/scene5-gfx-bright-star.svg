@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <rect width="1920" height="1080" fill="none"/>
+  <polygon points="960,80 976,134 1030,150 976,166 960,220 944,166 890,150 944,134" fill="#fffbeb" opacity="0.9"/>
+  <g opacity="0.28" font-family="Segoe UI, sans-serif" text-anchor="middle">
+    <text x="960" y="1015" fill="#e2e8f0" font-size="26" font-weight="600">[PLACEHOLDER] Scene 5 Graphic: Bright Star</text>
+    <text x="960" y="1048" fill="#94a3b8" font-size="18">Projected or illuminated extra brightly above screen</text>
+  </g>
+</svg>

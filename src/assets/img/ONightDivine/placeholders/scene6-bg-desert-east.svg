@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <rect width="1920" height="1080" fill="none"/>
+  <path d="M0 840 Q380 760 760 830 T1520 800 T1920 840 L1920 1080 L0 1080 Z" fill="#140d09" opacity="0.92"/>
+  <g opacity="0.28" font-family="Segoe UI, sans-serif" text-anchor="middle">
+    <text x="960" y="1015" fill="#e2e8f0" font-size="26" font-weight="600">[PLACEHOLDER] Scene 6 Background: The East / Desert Journey</text>
+    <text x="960" y="1048" fill="#94a3b8" font-size="18">Desert dunes under the night sky</text>
+  </g>
+</svg>

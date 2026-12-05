@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <rect width="1920" height="1080" fill="none"/>
+  <rect x="320" y="780" width="520" height="110" rx="28" fill="#02040a" opacity="0.85" stroke="#475569" stroke-width="2" stroke-dasharray="8 8"/>
+  <g opacity="0.28" font-family="Segoe UI, sans-serif" text-anchor="middle">
+    <text x="960" y="1015" fill="#e2e8f0" font-size="26" font-weight="600">[PLACEHOLDER] Scene 2 Prop: Bed / Resting Mat Area</text>
+    <text x="960" y="1048" fill="#94a3b8" font-size="18">Shadow prop silhouette</text>
+  </g>
+</svg>

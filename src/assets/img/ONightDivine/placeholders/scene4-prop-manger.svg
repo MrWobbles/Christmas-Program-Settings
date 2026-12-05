@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <rect width="1920" height="1080" fill="none"/>
+  <path d="M850 760 L1070 760 L1030 840 L890 840 Z M870 840 L850 900 M1050 840 L1070 900" fill="#050302" stroke="#d6b48a" stroke-width="4" opacity="0.85"/>
+  <g opacity="0.28" font-family="Segoe UI, sans-serif" text-anchor="middle">
+    <text x="960" y="1015" fill="#e2e8f0" font-size="26" font-weight="600">[PLACEHOLDER] Scene 4 Prop: Central Manger Silhouette</text>
+    <text x="960" y="1048" fill="#94a3b8" font-size="18">Manger placed central to Mary and Joseph</text>
+  </g>
+</svg>
