@@ -22,12 +22,13 @@
       <div class="setup-form">
         <div class="form-group">
           <label for="syncCodeInput">Enter Sync Code:</label>
-          <input type="text" id="syncCodeInput" placeholder="e.g., CHRISTMAS-2025" maxlength="20"
+          <input type="text" id="syncCodeInput" placeholder="e.g., STAR-24" maxlength="20"
             aria-describedby="codeInputHint" />
-          <p class="form-hint" id="codeInputHint">Use the same code on all room displays for synchronization</p>
+          <p class="form-hint" id="codeInputHint">Use the same short code on all devices for synchronization</p>
         </div>
         <div class="form-actions">
           <button id="connectBtn" class="btn btn-primary">Connect</button>
+          <button id="generateEasyCodeBtn" type="button" class="btn btn-secondary">Generate Easy Code</button>
           <button id="addCodeBtn" class="btn btn-secondary">Add Code to List</button>
         </div>
       </div>
@@ -81,6 +82,13 @@
       </div>
     </header>
 
+    <!-- Sync Code Required Banner (when disconnected) -->
+    <section class="control-section" id="syncRequiredBanner">
+      <h2>Sync Code Required</h2>
+      <p class="form-hint" style="margin-bottom: 12px;">Enter or generate a short, easy-to-type Sync Code in the menu (☰) to connect and run this play across devices.</p>
+      <button type="button" id="openSyncMenuBtn" class="btn btn-primary">Open Sync Code Menu (☰)</button>
+    </section>
+
     <!-- O Night Divine Admin & Runner Section -->
     <section class="control-section" id="onightDivineAdminSection" style="display: none;">
       <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
@@ -89,10 +97,12 @@
           <p class="form-hint">Launch cues in a presentation tab or open the production checklist.</p>
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-          <a href="../ONightDivine/index.html" target="_blank" class="btn btn-secondary">Hub &amp; Checklist</a>
-          <a href="../ONightDivine/title.html" target="onightdivine-stage" class="btn btn-primary">Launch Title Screen</a>
+          <a href="../ONightDivine/index.html" target="_blank" class="btn btn-secondary" data-onight-link="index.html">Hub &amp; Checklist</a>
+          <a href="../ONightDivine/script.html" target="_blank" class="btn btn-secondary" data-onight-link="script.html">Live Script Page</a>
+          <a href="../ONightDivine/title.html" target="onightdivine-stage" class="btn btn-primary" data-onight-link="title.html">Launch Title Screen</a>
         </div>
       </div>
+      <div id="onightDivineCueList" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-bottom: 16px;"></div>
       <div class="stage-controls-panel">
         <h3 id="liveStageHeading" class="stage-controls-heading">Live Stage Controls</h3>
 
@@ -114,6 +124,10 @@
           <button type="button" class="btn btn-info" data-remote-action="toggle-star">Bright Star (S)</button>
           <button type="button" class="btn btn-secondary" data-remote-action="toggle-shift">Color Shift (Scene 2)</button>
           <button type="button" class="btn btn-danger" data-remote-action="toggle-fade">Final Fade (F)</button>
+          <button type="button" class="btn btn-secondary" data-remote-action="toggle-animal-donkey">Shadow Donkey</button>
+          <button type="button" class="btn btn-secondary" data-remote-action="toggle-animal-sheep">Shadow Sheep</button>
+          <button type="button" class="btn btn-secondary" data-remote-action="toggle-animal-ox">Shadow Ox / Cow</button>
+          <button type="button" class="btn btn-secondary" data-remote-action="toggle-animal-camel">Shadow Camel</button>
         </div>
 
         <div id="glowPositionControl" class="glow-position-control" style="display: none;">
@@ -127,16 +141,60 @@
           </div>
         </div>
 
+        <div id="animalPositionControl" class="glow-position-control" style="display: none;">
+          <div class="glow-position-header">
+            <span>Shadow Animal Position &amp; Size</span>
+            <span id="animalPositionReadout">13% × 78% · 14vw</span>
+            <div style="display: flex; gap: 6px;">
+              <button type="button" id="animalSaveBtn" class="btn btn-primary btn-small">Save</button>
+              <button type="button" id="animalResetBtn" class="btn btn-secondary btn-small">Reset</button>
+            </div>
+          </div>
+          <div class="animal-selector-row" id="animalSelectorRow">
+            <button type="button" class="btn btn-primary btn-small" data-select-animal="donkey">Donkey</button>
+            <button type="button" class="btn btn-secondary btn-small" data-select-animal="sheep">Sheep</button>
+            <button type="button" class="btn btn-secondary btn-small" data-select-animal="ox">Ox / Cow</button>
+            <button type="button" class="btn btn-secondary btn-small" data-select-animal="camel">Camel</button>
+          </div>
+          <label class="animal-size-row">
+            <span>Size:</span>
+            <input type="range" id="animalSizeSlider" min="5" max="35" step="1" value="14" />
+            <span id="animalSizeVal">14%</span>
+          </label>
+          <div id="animalPositionPad" class="glow-position-pad animal-position-pad" role="slider" aria-label="Drag to position selected animal on stage" tabindex="0">
+            <div id="animalDragHandle" class="glow-drag-handle animal-drag-handle"></div>
+          </div>
+        </div>
+
         <details id="advancedControlsDropdown" class="stage-controls-advanced" style="display: none;">
           <summary>Advanced Controls</summary>
           <div class="stage-controls-advanced__body">
             <button type="button" class="btn btn-secondary btn-small" data-remote-action="toggle-hud">Tech Info (I)</button>
+            <button type="button" class="btn btn-secondary btn-small" data-remote-action="toggle-script">Script on Stage (C)</button>
             <button type="button" class="btn btn-secondary btn-small" data-remote-action="mark-time">Mark Verse Time (T)</button>
             <button type="button" class="btn btn-secondary btn-small" data-remote-action="mark-word">Mark Word Time (W)</button>
           </div>
         </details>
       </div>
-      <div id="onightDivineCueList" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px;"></div>
+      <details class="narrator-settings">
+        <summary>Narrator Names (Cast Settings)</summary>
+        <div class="narrator-settings__grid">
+          <label>Narrator 1 <input type="text" data-narrator-key="NARRATOR 1" placeholder="Narrator 1" /></label>
+          <label>Narrator 2 <input type="text" data-narrator-key="NARRATOR 2" placeholder="Narrator 2" /></label>
+          <label>Narrator 3 <input type="text" data-narrator-key="NARRATOR 3" placeholder="Narrator 3" /></label>
+          <label>Narrator 4 <input type="text" data-narrator-key="NARRATOR 4" placeholder="Narrator 4" /></label>
+          <label>Narrator 5 <input type="text" data-narrator-key="NARRATOR 5" placeholder="Narrator 5" /></label>
+          <label>Narrator 6 <input type="text" data-narrator-key="NARRATOR 6" placeholder="Narrator 6" /></label>
+        </div>
+        <div style="margin-top: 8px;">
+          <button type="button" id="resetNarratorsBtn" class="btn btn-secondary btn-small">Reset Names</button>
+        </div>
+      </details>
+
+      <div id="onightDivineScriptSection" class="stage-script-box" style="display: none;">
+        <h3>Scene Script</h3>
+        <div id="onightDivineScriptBody" class="stage-script-body"></div>
+      </div>
     </section>
 
     <!-- Control Section -->

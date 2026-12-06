@@ -184,6 +184,7 @@
       </div>
       <div class="header-actions">
         <a class="btn btn--primary" href="./title.html">Launch Title Screen</a>
+        <a class="btn" href="./script.html">Live Script Reader</a>
         <a class="btn" href="./scene1.html">Start Scene 1</a>
         <button type="button" class="btn" id="resetBtn">Reset Checklist</button>
       </div>
@@ -211,8 +212,10 @@
     <main class="grid" id="scenesContainer"></main>
   </div>
 
-  <script>
+  <script type="module">
+    import { getSyncCodeFromUrl, subscribeChecklist, saveChecklistCloud } from '../shared/onightdivine-sync.ts';
     const STORAGE_KEY = 'onightdivine_checklist_v1';
+    const syncCode = getSyncCodeFromUrl();
 
     const SCENES = [
       {
@@ -293,12 +296,12 @@
         ]
       },
       {
-        id: 'song3',
-        title: 'Song 3: "Joy to the World" (Hymn #82)',
-        href: './song3-joy-to-the-world.html',
+        id: 'song4',
+        title: 'Song 3: "Silent Night"',
+        href: './song4-silent-night.html',
         btnLabel: 'Open Song 3',
         items: [
-          { id: 'song3-lyrics', tag: 'Lyrics', text: 'After Joseph names baby Jesus in the stable — Narrators 3 & 4 to 5 & 6 (Verses 1–3, timed from 2025: 12s, 51s, 90s)', file: 'ONightDivine/song3-joy-to-the-world.html' }
+          { id: 'song4-lyrics', tag: 'Lyrics', text: 'After Joseph names baby Jesus in the stable — Narrators 3 & 4 to 5 & 6 (Verses 1–3, timed from 2025: 15s, 59s, 103s)', file: 'ONightDivine/song4-silent-night.html' }
         ]
       },
       {
@@ -336,12 +339,12 @@
         ]
       },
       {
-        id: 'song4',
-        title: 'Song 4: "Silent Night"',
-        href: './song4-silent-night.html',
+        id: 'song3',
+        title: 'Song 4: "Joy to the World" (Hymn #82)',
+        href: './song3-joy-to-the-world.html',
         btnLabel: 'Open Song 4',
         items: [
-          { id: 'song4-lyrics', tag: 'Lyrics', text: 'Closing song following the final Nativity tableau and lights fade (Verses 1–3, timed from 2025: 15s, 59s, 103s)', file: 'ONightDivine/song4-silent-night.html' }
+          { id: 'song3-lyrics', tag: 'Lyrics', text: 'Closing song following the final Nativity tableau and lights fade (Verses 1–3, timed from 2025: 12s, 51s, 90s)', file: 'ONightDivine/song3-joy-to-the-world.html' }
         ]
       },
       {
@@ -425,6 +428,7 @@
             saveState(nextState);
             li.classList.toggle('is-done', cb.checked);
             updateProgress();
+            if (syncCode) void saveChecklistCloud(syncCode, nextState);
           });
 
           const span = document.createElement('span');
@@ -448,7 +452,15 @@
     document.getElementById('resetBtn').addEventListener('click', () => {
       localStorage.removeItem(STORAGE_KEY);
       render();
+      if (syncCode) void saveChecklistCloud(syncCode, {});
     });
+
+    if (syncCode) {
+      subscribeChecklist(syncCode, (cloudState) => {
+        saveState(cloudState);
+        render();
+      });
+    }
 
     render();
   </script>

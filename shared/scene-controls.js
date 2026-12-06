@@ -9,6 +9,15 @@ import {
   updateKaraokeWords,
   updateKaraokeWordsAtWordStarts
 } from './karaoke.ts';
+import { ONIGHT_DIVINE_SCRIPTS } from './onightdivine-script.ts';
+import {
+  getSyncCodeFromUrl,
+  subscribeNarrators,
+  subscribeGlowPos,
+  subscribeAnimalsLayout,
+  subscribeRemoteCommands,
+  saveCurrentSceneCloud
+} from './onightdivine-sync.ts';
 
 (function () {
   const PAGES = [
@@ -20,15 +29,20 @@ import {
     { href: 'scene2.html', label: '2. Joseph’s Dream' },
     { href: 'scene3.html', label: '3. Journey & Outside the Inn' },
     { href: 'scene4.html', label: '4. The Birth of Jesus (Stable)' },
-    { href: 'song3-joy-to-the-world.html', label: 'Song 3: Joy to the World' },
+    { href: 'song4-silent-night.html', label: 'Song 3: Silent Night' },
     { href: 'scene5.html', label: '5. The Shepherds’ Field' },
     { href: 'scene6.html', label: '6. Journey of the Magi' },
     { href: 'scene7.html', label: '7. Final Nativity Tableau' },
-    { href: 'song4-silent-night.html', label: 'Song 4: Silent Night (Closing)' },
+    { href: 'song3-joy-to-the-world.html', label: 'Song 4: Joy to the World (Closing)' },
   ];
 
   const SLIDE_ORDER = PAGES.slice(1).map((p) => p.href);
   const currentFile = window.location.pathname.split('/').pop() || 'index.html';
+  const syncCode = getSyncCodeFromUrl();
+
+  function withSyncCode(href) {
+    return syncCode ? `${href}?sync-code=${encodeURIComponent(syncCode)}` : href;
+  }
 
   function formatTime(seconds) {
     if (!Number.isFinite(seconds) || seconds < 0) return '00:00';
@@ -54,7 +68,7 @@ import {
         menu.appendChild(document.createElement('hr'));
       }
       const a = document.createElement('a');
-      a.href = page.href;
+      a.href = withSyncCode(page.href);
       a.textContent = page.label;
       if (page.href === currentFile) {
         a.classList.add('active');
@@ -86,6 +100,60 @@ import {
     if (!bg) return;
     const shifted = bg.classList.toggle('is-shifted');
     if (btn) btn.classList.toggle('is-on', shifted);
+  }
+
+  function applyNarratorNamesToPanel(names) {
+    document.querySelectorAll('.script-entry__speaker[data-speaker-key]').forEach((sp) => {
+      const key = sp.getAttribute('data-speaker-key') || '';
+      const custom = names && names[key] && names[key].trim();
+      sp.textContent = `${custom || key}:`;
+    });
+  }
+
+  function setupScriptPanel() {
+    const entries = ONIGHT_DIVINE_SCRIPTS[currentFile];
+    if (!entries || !entries.length) return;
+
+    let savedNames = {};
+    try {
+      savedNames = JSON.parse(localStorage.getItem('onightdivine_narrator_names_v1') || '{}');
+    } catch {
+      savedNames = {};
+    }
+
+    const panel = document.createElement('aside');
+    panel.className = 'script-panel is-hidden';
+    panel.setAttribute('aria-label', 'Scene Script');
+
+    const heading = document.createElement('h2');
+    heading.textContent = 'Scene Script';
+    panel.appendChild(heading);
+
+    entries.forEach((entry) => {
+      const div = document.createElement('div');
+      div.className = entry.type === 'direction' ? 'script-entry script-entry--direction' : 'script-entry';
+      if (entry.speaker) {
+        const sp = document.createElement('span');
+        sp.className = 'script-entry__speaker';
+        sp.setAttribute('data-speaker-key', entry.speaker);
+        const custom = savedNames[entry.speaker] && savedNames[entry.speaker].trim();
+        sp.textContent = `${custom || entry.speaker}:`;
+        div.appendChild(sp);
+      }
+      div.appendChild(document.createTextNode(entry.text));
+      panel.appendChild(div);
+    });
+
+    document.body.appendChild(panel);
+
+    const pill = document.createElement('button');
+    pill.type = 'button';
+    pill.className = 'script-toggle-pill';
+    pill.textContent = 'Script (C)';
+    pill.addEventListener('click', () => {
+      panel.classList.toggle('is-hidden');
+    });
+    document.body.appendChild(pill);
   }
 
   function setupHud() {
@@ -400,19 +468,20 @@ import {
   function goNextPage() {
     const idx = SLIDE_ORDER.indexOf(currentFile);
     if (idx !== -1 && idx < SLIDE_ORDER.length - 1) {
-      window.location.href = SLIDE_ORDER[idx + 1];
+      window.location.href = withSyncCode(SLIDE_ORDER[idx + 1]);
     }
   }
 
   function goPrevPage() {
     const idx = SLIDE_ORDER.indexOf(currentFile);
     if (idx > 0) {
-      window.location.href = SLIDE_ORDER[idx - 1];
+      window.location.href = withSyncCode(SLIDE_ORDER[idx - 1]);
     }
   }
 
   function setupKeyboard() {
     document.addEventListener('keydown', (e) => {
+      if (e.repeat) return;
       if (e.ctrlKey && e.key.toLowerCase() === 'r' && verseController) {
         e.preventDefault();
         verseController.resetCurrentWords();
@@ -429,6 +498,9 @@ import {
       } else if (e.key.toLowerCase() === 'i') {
         const hud = document.querySelector('.tech-hud');
         if (hud) hud.classList.toggle('is-hidden');
+      } else if (e.key.toLowerCase() === 'c') {
+        const scriptPanel = document.querySelector('.script-panel');
+        if (scriptPanel) scriptPanel.classList.toggle('is-hidden');
       } else if (e.key.toLowerCase() === 't' && verseController) {
         verseController.markTime();
       } else if (e.key.toLowerCase() === 'w' && verseController) {
@@ -499,6 +571,34 @@ import {
       }
     }
 
+    function applyAnimalLayout(animal, x, y, size, persist) {
+      const el = document.querySelector(`.js-animal-${animal}`);
+      if (!el) return;
+      el.style.setProperty('--animal-x', `${Math.max(0, Math.min(100, Number(x)))}%`);
+      el.style.setProperty('--animal-y', `${Math.max(0, Math.min(100, Number(y)))}%`);
+      el.style.setProperty('--animal-size', `${Math.max(5, Math.min(40, Number(size)))}vw`);
+      if (persist) {
+        try {
+          localStorage.setItem(`onightdivine_animal_layout:${animal}`, JSON.stringify({ x, y, size }));
+        } catch {
+          // Ignore storage errors
+        }
+      }
+    }
+
+    document.querySelectorAll('.shadow-animal').forEach((el) => {
+      const match = el.className.match(/js-animal-(\w+)/);
+      if (!match) return;
+      try {
+        const saved = JSON.parse(localStorage.getItem(`onightdivine_animal_layout:${match[1]}`) || 'null');
+        if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y) && Number.isFinite(saved.size)) {
+          applyAnimalLayout(match[1], saved.x, saved.y, saved.size, false);
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    });
+
     if (effectLayer) {
       try {
         const saved = JSON.parse(localStorage.getItem(glowStorageKey) || 'null');
@@ -523,17 +623,29 @@ import {
         hasShift: Boolean(document.querySelector('.js-shift-bg')),
         hasFade: Boolean(document.querySelector('[data-action="fade"]')),
         hasHud: Boolean(document.querySelector('.tech-hud')),
+        hasAnimals: Boolean(document.querySelector('.shadow-animal')),
         glowX: glowPos.x,
         glowY: glowPos.y,
       });
     }
 
-    channel.addEventListener('message', (event) => {
-      const action = event.data && event.data.action;
+    const processedRemoteIds = new Set();
+
+    function handleAction(action, payload) {
       if (!action) return;
+      const remoteId = payload && payload.id;
+      if (remoteId) {
+        if (processedRemoteIds.has(remoteId)) return;
+        processedRemoteIds.add(remoteId);
+        if (processedRemoteIds.size > 100) {
+          const first = processedRemoteIds.values().next().value;
+          processedRemoteIds.delete(first);
+        }
+      }
 
       if (action === 'query-scene') {
         broadcastSceneState();
+    void saveCurrentSceneCloud(currentFile, document.title);
         return;
       }
 
@@ -555,19 +667,94 @@ import {
         toggleLayer('.js-star-layer', document.querySelector('[data-action="star"]'));
       } else if (action === 'toggle-fade') {
         toggleFade(document.querySelector('[data-action="fade"]'));
+      } else if (action && action.startsWith('toggle-animal-')) {
+        const animalKey = action.slice('toggle-animal-'.length);
+        toggleLayer(`.js-animal-${animalKey}`);
       } else if (action === 'toggle-shift') {
         toggleShift(document.querySelector('[data-action="shift"]'));
       } else if (action === 'toggle-hud') {
         const hud = document.querySelector('.tech-hud');
         if (hud) hud.classList.toggle('is-hidden');
+      } else if (action === 'toggle-script') {
+        const scriptPanel = document.querySelector('.script-panel');
+        if (scriptPanel) scriptPanel.classList.toggle('is-hidden');
       } else if (action === 'mark-time' && verseController) {
         verseController.markTime();
       } else if (action === 'mark-word' && verseController) {
         verseController.markWord();
-      } else if (action === 'set-glow-pos') {
-        applyGlowPos(event.data.x, event.data.y, true);
+      } else if (action === 'set-glow-pos' && payload) {
+        applyGlowPos(payload.x, payload.y, true);
+      } else if (action === 'set-animal-layout' && payload) {
+        applyAnimalLayout(payload.animal, payload.x, payload.y, payload.size, true);
+      } else if (action === 'update-narrators' && payload) {
+        applyNarratorNamesToPanel(payload.names || {});
+      }
+    }
+
+    channel.addEventListener('message', (event) => {
+      const action = event.data && event.data.action;
+      handleAction(action, event.data);
+    });
+
+    // Firebase cross-device sync listeners (scoped by syncCode)
+    if (syncCode) {
+      subscribeNarrators(syncCode, (names) => {
+        try {
+          localStorage.setItem('onightdivine_narrator_names_v1', JSON.stringify(names));
+        } catch {
+          // Ignore storage errors
+        }
+        applyNarratorNamesToPanel(names);
+      });
+
+      function applyAnimalLayout(animal, x, y, size, persist) {
+      const el = document.querySelector(`.js-animal-${animal}`);
+      if (!el) return;
+      el.style.setProperty('--animal-x', `${Math.max(0, Math.min(100, Number(x)))}%`);
+      el.style.setProperty('--animal-y', `${Math.max(0, Math.min(100, Number(y)))}%`);
+      el.style.setProperty('--animal-size', `${Math.max(5, Math.min(40, Number(size)))}vw`);
+      if (persist) {
+        try {
+          localStorage.setItem(`onightdivine_animal_layout:${animal}`, JSON.stringify({ x, y, size }));
+        } catch {
+          // Ignore storage errors
+        }
+      }
+    }
+
+    document.querySelectorAll('.shadow-animal').forEach((el) => {
+      const match = el.className.match(/js-animal-(\w+)/);
+      if (!match) return;
+      try {
+        const saved = JSON.parse(localStorage.getItem(`onightdivine_animal_layout:${match[1]}`) || 'null');
+        if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y) && Number.isFinite(saved.size)) {
+          applyAnimalLayout(match[1], saved.x, saved.y, saved.size, false);
+        }
+      } catch {
+        // Ignore storage errors
       }
     });
+
+    if (effectLayer) {
+        subscribeGlowPos(syncCode, currentFile, (pos) => {
+          if (pos) applyGlowPos(pos.x, pos.y, true);
+        });
+      }
+
+      if (document.querySelector('.shadow-animal')) {
+        subscribeAnimalsLayout(syncCode, (layouts) => {
+          Object.entries(layouts).forEach(([animal, pos]) => {
+            if (pos) applyAnimalLayout(animal, pos.x, pos.y, pos.size, true);
+          });
+        });
+      }
+
+      subscribeRemoteCommands(syncCode, (payload) => {
+        handleAction(payload.action, payload);
+      });
+
+      void saveCurrentSceneCloud(syncCode, currentFile, document.title);
+    }
 
     broadcastSceneState();
   }
@@ -575,6 +762,7 @@ import {
   document.addEventListener('DOMContentLoaded', () => {
     buildSwitcher();
     setupHud();
+    setupScriptPanel();
     setupVerses();
     setupKeyboard();
     setupRemoteChannel();

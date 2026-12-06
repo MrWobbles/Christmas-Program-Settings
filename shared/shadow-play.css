@@ -179,6 +179,30 @@ body.title-screen {
   opacity: 1;
 }
 
+/* Shadow Animal Silhouettes (Scene 7) */
+.shadow-animal {
+  position: absolute;
+  left: var(--animal-x, 15%);
+  top: var(--animal-y, 78%);
+  width: var(--animal-size, 15vw);
+  transform: translate(-50%, -50%);
+  z-index: 4;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.85));
+}
+
+.shadow-animal.is-active {
+  opacity: 1;
+}
+
+.shadow-animal img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
 /* Placeholder Image Slot */
 .placeholder-img {
   width: 100%;
@@ -250,6 +274,18 @@ body.title-screen {
 
 .light-burst.is-active {
   transform: scale(1);
+  animation: angelGlowPulse 3.2s ease-in-out infinite alternate;
+}
+
+@keyframes angelGlowPulse {
+  0% {
+    opacity: 0.86;
+    transform: scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
 }
 
 .light-burst--soft {
@@ -389,6 +425,80 @@ body.title-screen {
 body:hover .hud-toggle-pill,
 .hud-toggle-pill:focus {
   opacity: 0.9;
+}
+
+/* Scene Script Panel (toggleable on scene1-7) */
+.script-toggle-pill {
+  position: fixed;
+  right: 112px;
+  top: 12px;
+  z-index: 950;
+  background: rgba(15, 23, 42, 0.6);
+  color: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 11.5px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+body:hover .script-toggle-pill,
+.script-toggle-pill:focus {
+  opacity: 0.9;
+}
+
+.script-panel {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 900;
+  width: min(520px, calc(100vw - 32px));
+  max-height: 55vh;
+  overflow-y: auto;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  backdrop-filter: blur(10px);
+  font-size: 13px;
+  line-height: 1.5;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.script-panel.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px);
+}
+
+.script-panel h2 {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 10px;
+  color: #fde68a;
+}
+
+.script-entry {
+  margin-bottom: 10px;
+}
+
+.script-entry--direction {
+  padding-left: 10px;
+  border-left: 2px solid rgba(147, 197, 253, 0.6);
+  color: #bfdbfe;
+  font-style: italic;
+}
+
+.script-entry__speaker {
+  display: block;
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: #fde68a;
+  margin-bottom: 2px;
 }
 
 /* Song / Lyrics Slides */

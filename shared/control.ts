@@ -4,6 +4,18 @@ import { getLyrics } from '../2025XMasTour/lyrics/lyricsMap';
 import type { TimedLyric } from '../2025XMasTour/lyrics/LyricsManager';
 import { ROOMS, ROOM_NAMES, ROOM_FILES, LOCAL_STORAGE_KEYS, TIMINGS, COMMANDS } from './config/constants';
 import { copyToClipboard as copyClipboardUtil, isValidSyncCode } from './config/utils';
+import { ONIGHT_DIVINE_SCRIPTS } from './onightdivine-script';
+import {
+  subscribeNarrators,
+  saveNarratorsCloud,
+  sendRemoteCommandCloud,
+  saveGlowPosCloud,
+  saveCurrentSceneCloud,
+  subscribeAnimalsLayout,
+  saveAnimalLayoutCloud,
+  generateEasySyncCode,
+  type AnimalLayout,
+} from './onightdivine-sync';
 
 interface ControlState {
   isConnected: boolean;
@@ -391,21 +403,94 @@ function disconnect(): void {
   renderRoomLinks();
 }
 
+function getActivePlay(): 'ONightDivine' | '2025XMasTour' {
+  const params = new URLSearchParams(window.location.search);
+  const rawPlay = (params.get('play') || 'ONightDivine').trim().toLowerCase();
+  return rawPlay === '2025xmastour' || rawPlay === '2025' ? '2025XMasTour' : 'ONightDivine';
+}
+
+const DEFAULT_ANIMAL_LAYOUTS: Record<string, AnimalLayout> = {
+  donkey: { x: 10, y: 81, size: 35 },
+  sheep: { x: 18, y: 98, size: 18 },
+  ox: { x: 84, y: 96, size: 35 },
+  camel: { x: 100, y: 65, size: 35 },
+};
+let selectedAnimal = 'donkey';
+const animalLayouts: Record<string, AnimalLayout> = {
+  donkey: { ...DEFAULT_ANIMAL_LAYOUTS.donkey },
+  sheep: { ...DEFAULT_ANIMAL_LAYOUTS.sheep },
+  ox: { ...DEFAULT_ANIMAL_LAYOUTS.ox },
+  camel: { ...DEFAULT_ANIMAL_LAYOUTS.camel },
+};
+
+function updateAnimalPadUI(): void {
+  const layout = animalLayouts[selectedAnimal] || DEFAULT_ANIMAL_LAYOUTS.donkey;
+  const pad = document.getElementById('animalPositionPad');
+  const readout = document.getElementById('animalPositionReadout');
+  const slider = document.getElementById('animalSizeSlider') as HTMLInputElement | null;
+  const sizeVal = document.getElementById('animalSizeVal');
+  if (pad) {
+    pad.style.setProperty('--pad-x', `${layout.x}%`);
+    pad.style.setProperty('--pad-y', `${layout.y}%`);
+  }
+  if (readout) {
+    readout.textContent = `${layout.x}% × ${layout.y}% · ${layout.size}vw`;
+  }
+  if (slider) {
+    slider.value = String(layout.size);
+  }
+  if (sizeVal) {
+    sizeVal.textContent = `${layout.size}%`;
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-select-animal]').forEach((btn) => {
+    const isSel = btn.getAttribute('data-select-animal') === selectedAnimal;
+    btn.classList.toggle('btn-primary', isSel);
+    btn.classList.toggle('btn-secondary', !isSel);
+  });
+}
+
+let unsubNarrators: (() => void) | null = null;
+let unsubAnimals: (() => void) | null = null;
+
 // Update UI based on connection state
 function updateConnectionUI(): void {
+  const activePlay = getActivePlay();
+  const onightSection = document.getElementById('onightDivineAdminSection');
+  const syncBanner = document.getElementById('syncRequiredBanner');
+
   if (state.isConnected) {
     codeSetupSection.style.display = 'none';
-    playbackSection.style.display = 'block';
-    globalControlsMenu.style.display = 'block';
+    if (syncBanner) syncBanner.style.display = 'none';
+    if (activePlay === 'ONightDivine') {
+      playbackSection.style.display = 'none';
+      if (onightSection) onightSection.style.display = 'block';
+      globalControlsMenu.style.display = 'none';
+    } else {
+      playbackSection.style.display = 'block';
+      if (onightSection) onightSection.style.display = 'none';
+      globalControlsMenu.style.display = 'block';
+    }
     roomLinksMenu.style.display = 'block';
     disconnectSection.style.display = 'block';
+    updateONightLinksWithCode();
+    syncONightNarratorsSubscription();
     renderRoomLinks();
   } else {
     codeSetupSection.style.display = 'block';
+    if (syncBanner) syncBanner.style.display = 'block';
     playbackSection.style.display = 'none';
+    if (onightSection) onightSection.style.display = 'none';
     globalControlsMenu.style.display = 'none';
     roomLinksMenu.style.display = 'none';
     disconnectSection.style.display = 'none';
+    if (unsubNarrators) {
+      unsubNarrators();
+      unsubNarrators = null;
+    }
+    if (unsubAnimals) {
+      unsubAnimals();
+      unsubAnimals = null;
+    }
     loadSavedCodes();
     renderRoomLinks();
   }
@@ -431,15 +516,25 @@ function renderRoomLinks(): void {
   const basePath = pathParts.length > 0 ? '/' + pathParts.join('/') + '/' : '/';
 
   const origin = window.location.origin.replace(/\/$/, '');
-  const items = ROOM_ORDER
-    .map(roomId => [roomId, ROOM_FILES[roomId]] as const)
-    .filter(([, fileName]) => fileName) // Only include rooms that have files
-    .map(([roomId, fileName]) => {
+  const activePlay = getActivePlay();
+  const linkEntries: Array<[string, string]> =
+    activePlay === 'ONightDivine'
+      ? [
+          ['Title / Stage Screen', 'ONightDivine/title.html'],
+          ['Live Script Reader', 'ONightDivine/script.html'],
+          ['Hub & Checklist', 'ONightDivine/index.html'],
+        ]
+      : ROOM_ORDER.map((roomId) => [ROOM_NAMES[roomId] || roomId, ROOM_FILES[roomId]] as [string, string]).filter(
+          ([, fileName]) => Boolean(fileName)
+        );
+
+  const items = linkEntries
+    .map(([label, fileName]) => {
       const url = `${origin}${basePath}${fileName}?sync-code=${encodeURIComponent(state.currentCode)}`;
       return `
         <div class="room-link-item">
           <div class="room-link-meta">
-            <strong>${escapeHtml(ROOM_NAMES[roomId] || roomId)}</strong>
+            <strong>${escapeHtml(label)}</strong>
             <a href="${url}" target="_blank" class="room-link-url">${escapeHtml(url)}</a>
           </div>
           <div class="room-link-actions">
@@ -1116,6 +1211,7 @@ interface SceneCapabilities {
   hasShift?: boolean;
   hasFade?: boolean;
   hasHud?: boolean;
+  hasAnimals?: boolean;
   glowX?: number;
   glowY?: number;
 }
@@ -1134,7 +1230,52 @@ function updateGlowPadUI(x: number, y: number): void {
   }
 }
 
+const NARRATOR_STORAGE_KEY = 'onightdivine_narrator_names_v1';
+let currentONightPage = 'title.html';
+
+function loadNarratorNames(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(NARRATOR_STORAGE_KEY) || '{}');
+  } catch {
+    return {};
+  }
+}
+
+function saveNarratorNames(names: Record<string, string>): void {
+  try {
+    localStorage.setItem(NARRATOR_STORAGE_KEY, JSON.stringify(names));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function renderActiveSceneScript(page: string): void {
+  const scriptBox = document.getElementById('onightDivineScriptSection');
+  const scriptBody = document.getElementById('onightDivineScriptBody');
+  const scriptEntries = ONIGHT_DIVINE_SCRIPTS[page];
+  if (!scriptBox || !scriptBody) return;
+
+  if (scriptEntries && scriptEntries.length) {
+    const names = loadNarratorNames();
+    scriptBox.style.display = 'block';
+    scriptBody.innerHTML = scriptEntries
+      .map((entry) => {
+        if (entry.type === 'direction') {
+          return `<div class="stage-script-entry stage-script-entry--direction">${escapeHtml(entry.text)}</div>`;
+        }
+        const key = entry.speaker || '';
+        const displaySpeaker = (names[key] && names[key].trim()) || key;
+        return `<div class="stage-script-entry"><span class="stage-script-speaker">${escapeHtml(displaySpeaker)}:</span>${escapeHtml(entry.text)}</div>`;
+      })
+      .join('');
+  } else {
+    scriptBox.style.display = 'none';
+    scriptBody.innerHTML = '';
+  }
+}
+
 function applySceneCapabilities(caps: SceneCapabilities): void {
+  currentONightPage = caps.page;
   const heading = document.getElementById('liveStageHeading');
   if (heading) {
     heading.textContent = caps.title
@@ -1155,6 +1296,11 @@ function applySceneCapabilities(caps: SceneCapabilities): void {
     'toggle-shift': Boolean(caps.hasShift),
     'toggle-fade': Boolean(caps.hasFade),
     'toggle-hud': Boolean(caps.hasHud),
+    'toggle-script': Boolean(ONIGHT_DIVINE_SCRIPTS[caps.page]),
+    'toggle-animal-donkey': Boolean(caps.hasAnimals),
+    'toggle-animal-sheep': Boolean(caps.hasAnimals),
+    'toggle-animal-ox': Boolean(caps.hasAnimals),
+    'toggle-animal-camel': Boolean(caps.hasAnimals),
   };
 
   const section = document.getElementById('onightDivineAdminSection');
@@ -1172,7 +1318,7 @@ function applySceneCapabilities(caps: SceneCapabilities): void {
 
     const effectsControls = document.getElementById('sceneEffectsControls');
     if (effectsControls) {
-      const hasAnyEffect = Boolean(caps.hasEffect || caps.hasStar || caps.hasShift || caps.hasFade);
+      const hasAnyEffect = Boolean(caps.hasEffect || caps.hasStar || caps.hasShift || caps.hasFade || caps.hasAnimals);
       effectsControls.style.display = hasAnyEffect ? 'flex' : 'none';
     }
 
@@ -1183,6 +1329,14 @@ function applySceneCapabilities(caps: SceneCapabilities): void {
         const gx = typeof caps.glowX === 'number' ? caps.glowX : caps.page === 'scene2.html' ? 60 : 50;
         const gy = typeof caps.glowY === 'number' ? caps.glowY : 35;
         updateGlowPadUI(gx, gy);
+      }
+    }
+
+    const animalControl = document.getElementById('animalPositionControl');
+    if (animalControl) {
+      animalControl.style.display = caps.hasAnimals ? 'flex' : 'none';
+      if (caps.hasAnimals) {
+        updateAnimalPadUI();
       }
     }
 
@@ -1197,18 +1351,68 @@ function applySceneCapabilities(caps: SceneCapabilities): void {
       link.classList.toggle('btn-primary', isCurrent);
       link.classList.toggle('btn-secondary', !isCurrent);
     });
+
+    renderActiveSceneScript(caps.page);
   }
+}
+
+function updateONightLinksWithCode(): void {
+  const code = state.currentCode;
+  if (!code) return;
+  const suffix = `?sync-code=${encodeURIComponent(code)}`;
+  document.querySelectorAll<HTMLAnchorElement>('[data-onight-link]').forEach((a) => {
+    const file = a.getAttribute('data-onight-link');
+    if (file) a.href = `../ONightDivine/${file}${suffix}`;
+  });
+  document.querySelectorAll<HTMLAnchorElement>('[data-cue-page]').forEach((a) => {
+    const page = a.getAttribute('data-cue-page');
+    if (page) a.href = `../ONightDivine/${page}${suffix}`;
+  });
+}
+
+function syncONightNarratorsSubscription(): void {
+  if (unsubNarrators) {
+    unsubNarrators();
+    unsubNarrators = null;
+  }
+  if (!state.currentCode || getActivePlay() !== 'ONightDivine') return;
+
+  const narratorInputs = document.querySelectorAll<HTMLInputElement>('[data-narrator-key]');
+  const applyNarratorInputs = (names: Record<string, string>) => {
+    narratorInputs.forEach((input) => {
+      const key = input.getAttribute('data-narrator-key') || '';
+      const nextVal = names[key] || '';
+      if (document.activeElement !== input && input.value !== nextVal) {
+        input.value = nextVal;
+      }
+    });
+  };
+
+  unsubNarrators = subscribeNarrators(state.currentCode, (cloudNames) => {
+    saveNarratorNames(cloudNames);
+    applyNarratorInputs(cloudNames);
+    renderActiveSceneScript(currentONightPage);
+  });
+
+  if (unsubAnimals) {
+    unsubAnimals();
+    unsubAnimals = null;
+  }
+  unsubAnimals = subscribeAnimalsLayout(state.currentCode, (layouts) => {
+    Object.entries(layouts).forEach(([key, val]) => {
+      if (val && typeof val.x === 'number' && typeof val.y === 'number' && typeof val.size === 'number') {
+        animalLayouts[key] = { x: val.x, y: val.y, size: val.size };
+      }
+    });
+    updateAnimalPadUI();
+  });
 }
 
 // Initialize Play Mode (?play=ONightDivine or ?play=2025XMasTour)
 function initPlayMode(): void {
-  const params = new URLSearchParams(window.location.search);
-  const rawPlay = (params.get('play') || 'ONightDivine').trim().toLowerCase();
-  const activePlay = rawPlay === '2025xmastour' || rawPlay === '2025' ? '2025XMasTour' : 'ONightDivine';
+  const activePlay = getActivePlay();
 
   const subtitle = document.getElementById('controlSubtitle');
-  const onightSection = document.getElementById('onightDivineAdminSection');
-  const playbackSection = document.getElementById('playbackSection');
   const cueList = document.getElementById('onightDivineCueList');
 
   document.querySelectorAll<HTMLAnchorElement>('[data-play-link]').forEach((link) => {
@@ -1219,8 +1423,6 @@ function initPlayMode(): void {
 
   if (activePlay === 'ONightDivine') {
     if (subtitle) subtitle.textContent = 'O Night Divine — Shadow Play Admin & Runner';
-    if (onightSection) onightSection.style.display = 'block';
-    if (playbackSection) playbackSection.style.display = 'none';
 
     const cues: Array<{ label: string; href: string; page: string; tag: string; caps: SceneCapabilities }> = [
       { label: 'Title Screen', href: '../ONightDivine/title.html', page: 'title.html', tag: 'Title', caps: { page: 'title.html', title: 'Title Screen' } },
@@ -1230,11 +1432,11 @@ function initPlayMode(): void {
       { label: '2. Joseph’s Dream', href: '../ONightDivine/scene2.html', page: 'scene2.html', tag: 'Scene 2', caps: { page: 'scene2.html', title: '2. Joseph’s Dream', hasEffect: true, hasShift: true, hasHud: true } },
       { label: '3. Journey & Outside the Inn', href: '../ONightDivine/scene3.html', page: 'scene3.html', tag: 'Scene 3', caps: { page: 'scene3.html', title: '3. Journey & Outside the Inn', hasHud: true } },
       { label: '4. The Birth of Jesus (Stable)', href: '../ONightDivine/scene4.html', page: 'scene4.html', tag: 'Scene 4', caps: { page: 'scene4.html', title: '4. The Birth of Jesus (Stable)', hasHud: true } },
-      { label: 'Song 3: Joy to the World', href: '../ONightDivine/song3-joy-to-the-world.html', page: 'song3-joy-to-the-world.html', tag: 'Song 3', caps: { page: 'song3-joy-to-the-world.html', title: 'Song 3: Joy to the World', isSong: true, hasAudio: true, hasHud: true } },
+      { label: 'Song 3: Silent Night', href: '../ONightDivine/song4-silent-night.html', page: 'song4-silent-night.html', tag: 'Song 3', caps: { page: 'song4-silent-night.html', title: 'Song 3: Silent Night', isSong: true, hasAudio: true, hasHud: true } },
       { label: '5. The Shepherds’ Field', href: '../ONightDivine/scene5.html', page: 'scene5.html', tag: 'Scene 5', caps: { page: 'scene5.html', title: '5. The Shepherds’ Field', hasEffect: true, hasStar: true, hasHud: true } },
       { label: '6. Journey of the Magi', href: '../ONightDivine/scene6.html', page: 'scene6.html', tag: 'Scene 6', caps: { page: 'scene6.html', title: '6. Journey of the Magi', hasHud: true } },
-      { label: '7. Final Nativity Tableau', href: '../ONightDivine/scene7.html', page: 'scene7.html', tag: 'Scene 7', caps: { page: 'scene7.html', title: '7. Final Nativity Tableau', hasFade: true, hasHud: true } },
-      { label: 'Song 4: Silent Night', href: '../ONightDivine/song4-silent-night.html', page: 'song4-silent-night.html', tag: 'Closing', caps: { page: 'song4-silent-night.html', title: 'Song 4: Silent Night', isSong: true, hasAudio: true, hasHud: true } },
+      { label: '7. Final Nativity Tableau', href: '../ONightDivine/scene7.html', page: 'scene7.html', tag: 'Scene 7', caps: { page: 'scene7.html', title: '7. Final Nativity Tableau', hasFade: true, hasHud: true, hasAnimals: true } },
+      { label: 'Song 4: Joy to the World', href: '../ONightDivine/song3-joy-to-the-world.html', page: 'song3-joy-to-the-world.html', tag: 'Closing', caps: { page: 'song3-joy-to-the-world.html', title: 'Song 4: Joy to the World', isSong: true, hasAudio: true, hasHud: true } },
     ];
 
     if (cueList) {
@@ -1249,7 +1451,10 @@ function initPlayMode(): void {
         .join('');
 
       cueList.querySelectorAll<HTMLAnchorElement>('[data-cue-page]').forEach((link, idx) => {
-        link.addEventListener('click', () => applySceneCapabilities(cues[idx].caps));
+        link.addEventListener('click', () => {
+          applySceneCapabilities(cues[idx].caps);
+          void saveCurrentSceneCloud(state.currentCode, cues[idx].page, cues[idx].label);
+        });
       });
     }
 
@@ -1257,7 +1462,6 @@ function initPlayMode(): void {
     applySceneCapabilities(cues[0].caps);
   } else {
     if (subtitle) subtitle.textContent = '2025 Christmas Tour — Remote control for all rooms';
-    if (onightSection) onightSection.style.display = 'none';
   }
 
   // Wire Live Stage / Lyrics remote buttons via BroadcastChannel
@@ -1272,7 +1476,9 @@ function initPlayMode(): void {
       btn.addEventListener('click', () => {
         const action = btn.getAttribute('data-remote-action');
         if (action) {
-          remoteChannel.postMessage({ action });
+          const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+          remoteChannel.postMessage({ id, action });
+          void sendRemoteCommandCloud(state.currentCode, action, undefined, id);
         }
       });
     });
@@ -1291,6 +1497,7 @@ function initPlayMode(): void {
         const y = Math.max(0, Math.min(100, Math.round(((clientY - rect.top) / rect.height) * 100)));
         updateGlowPadUI(x, y);
         remoteChannel.postMessage({ action: 'set-glow-pos', x, y });
+        void saveGlowPosCloud(state.currentCode, currentONightPage, x, y);
       };
 
       pad.addEventListener('pointerdown', (e) => {
@@ -1315,12 +1522,154 @@ function initPlayMode(): void {
       resetBtn.addEventListener('click', () => {
         updateGlowPadUI(50, 35);
         remoteChannel.postMessage({ action: 'set-glow-pos', x: 50, y: 35 });
+        void saveGlowPosCloud(state.currentCode, currentONightPage, 50, 35);
+      });
+    }
+
+    // Wire Shadow Animal Position & Size controls
+    const emitAnimalLayout = () => {
+      const layout = animalLayouts[selectedAnimal];
+      if (!layout) return;
+      updateAnimalPadUI();
+      remoteChannel.postMessage({
+        action: 'set-animal-layout',
+        animal: selectedAnimal,
+        x: layout.x,
+        y: layout.y,
+        size: layout.size,
+      });
+      void saveAnimalLayoutCloud(state.currentCode, selectedAnimal, layout);
+    };
+
+    document.querySelectorAll<HTMLButtonElement>('[data-select-animal]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedAnimal = btn.getAttribute('data-select-animal') || 'donkey';
+        updateAnimalPadUI();
+      });
+    });
+
+    const animalSizeSlider = document.getElementById('animalSizeSlider') as HTMLInputElement | null;
+    if (animalSizeSlider) {
+      animalSizeSlider.addEventListener('input', () => {
+        animalLayouts[selectedAnimal].size = Number(animalSizeSlider.value);
+        emitAnimalLayout();
+      });
+    }
+
+    const animalPad = document.getElementById('animalPositionPad');
+    if (animalPad) {
+      let draggingAnimal = false;
+      const sendAnimalPos = (clientX: number, clientY: number) => {
+        const rect = animalPad.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        animalLayouts[selectedAnimal].x = Math.max(0, Math.min(100, Math.round(((clientX - rect.left) / rect.width) * 100)));
+        animalLayouts[selectedAnimal].y = Math.max(0, Math.min(100, Math.round(((clientY - rect.top) / rect.height) * 100)));
+        emitAnimalLayout();
+      };
+      animalPad.addEventListener('pointerdown', (e) => {
+        draggingAnimal = true;
+        animalPad.setPointerCapture(e.pointerId);
+        sendAnimalPos(e.clientX, e.clientY);
+      });
+      animalPad.addEventListener('pointermove', (e) => {
+        if (draggingAnimal) sendAnimalPos(e.clientX, e.clientY);
+      });
+      animalPad.addEventListener('pointerup', (e) => {
+        draggingAnimal = false;
+        if (animalPad.hasPointerCapture(e.pointerId)) {
+          animalPad.releasePointerCapture(e.pointerId);
+        }
+      });
+      animalPad.addEventListener('pointercancel', () => {
+        draggingAnimal = false;
+      });
+    }
+
+    const animalResetBtn = document.getElementById('animalResetBtn');
+    if (animalResetBtn) {
+      animalResetBtn.addEventListener('click', () => {
+        const def = DEFAULT_ANIMAL_LAYOUTS[selectedAnimal] || DEFAULT_ANIMAL_LAYOUTS.donkey;
+        animalLayouts[selectedAnimal] = { ...def };
+        emitAnimalLayout();
+      });
+    }
+
+    const animalSaveBtn = document.getElementById('animalSaveBtn');
+    if (animalSaveBtn) {
+      animalSaveBtn.addEventListener('click', () => {
+        Object.entries(animalLayouts).forEach(([animal, layout]) => {
+          try {
+            localStorage.setItem(`onightdivine_animal_layout:${animal}`, JSON.stringify(layout));
+          } catch {
+            // Ignore storage errors
+          }
+          remoteChannel.postMessage({
+            action: 'set-animal-layout',
+            animal,
+            x: layout.x,
+            y: layout.y,
+            size: layout.size,
+          });
+          void saveAnimalLayoutCloud(state.currentCode, animal, layout);
+        });
+        const orig = animalSaveBtn.textContent;
+        animalSaveBtn.textContent = 'Saved!';
+        setTimeout(() => { animalSaveBtn.textContent = orig; }, 1500);
+      });
+    }
+
+    // Wire Narrator Name variables (local + Firebase cloud sync)
+    const narratorInputs = document.querySelectorAll<HTMLInputElement>('[data-narrator-key]');
+    const savedNames = loadNarratorNames();
+    narratorInputs.forEach((input) => {
+      const key = input.getAttribute('data-narrator-key') || '';
+      if (savedNames[key]) input.value = savedNames[key];
+      input.addEventListener('input', () => {
+        const nextNames = loadNarratorNames();
+        const val = input.value.trim();
+        if (val) {
+          nextNames[key] = val;
+        } else {
+          delete nextNames[key];
+        }
+        saveNarratorNames(nextNames);
+        renderActiveSceneScript(currentONightPage);
+        remoteChannel.postMessage({ action: 'update-narrators', names: nextNames });
+        void saveNarratorsCloud(state.currentCode, nextNames);
+      });
+    });
+
+    const resetNarratorsBtn = document.getElementById('resetNarratorsBtn');
+    if (resetNarratorsBtn) {
+      resetNarratorsBtn.addEventListener('click', () => {
+        saveNarratorNames({});
+        narratorInputs.forEach((input) => { input.value = ''; });
+        renderActiveSceneScript(currentONightPage);
+        remoteChannel.postMessage({ action: 'update-narrators', names: {} });
+        void saveNarratorsCloud(state.currentCode, {});
+      });
+    }
+
+    const generateEasyCodeBtn = document.getElementById('generateEasyCodeBtn');
+    if (generateEasyCodeBtn) {
+      generateEasyCodeBtn.addEventListener('click', () => {
+        syncCodeInput.value = generateEasySyncCode();
+        syncCodeInput.focus();
+      });
+    }
+
+    const openSyncMenuBtn = document.getElementById('openSyncMenuBtn');
+    if (openSyncMenuBtn) {
+      openSyncMenuBtn.addEventListener('click', () => {
+        if (!menuPanel.classList.contains('menu-panel--open')) {
+          toggleMenu();
+        }
       });
     }
   }
 }
 
 // Initialize UI
+initPlayMode();
 updateConnectionUI();
 loadSavedCodes();
-initPlayMode();

@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Script — O Night Divine</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #0b1120;
+      --surface: #131c31;
+      --border: #334155;
+      --text: #ffffff;
+      --muted: #cbd5e1;
+      --speaker: #fde047;
+      --direction-bg: #172542;
+      --direction-border: #38bdf8;
+      --direction-text: #e0f2fe;
+      --btn-bg: #1e293b;
+      --btn-hover: #334155;
+      --focus-ring: #38bdf8;
+      --script-font-size: 1.45rem;
+    }
+
+    body.light-theme {
+      --bg: #ffffff;
+      --surface: #f8fafc;
+      --border: #94a3b8;
+      --text: #0f172a;
+      --muted: #334155;
+      --speaker: #991b1b;
+      --direction-bg: #eff6ff;
+      --direction-border: #1d4ed8;
+      --direction-text: #1e3a8a;
+      --btn-bg: #e2e8f0;
+      --btn-hover: #cbd5e1;
+      --focus-ring: #1d4ed8;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      min-height: 100vh;
+      touch-action: manipulation;
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 2px solid var(--border);
+      padding: 0.9rem 1.25rem;
+    }
+
+    .topbar__inner {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .scene-title {
+      font-size: clamp(1.25rem, 2.6vw, 1.85rem);
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .live-badge {
+      display: inline-block;
+      margin-top: 0.15rem;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .ctrl-btn,
+    .ctrl-select {
+      min-height: 44px;
+      padding: 0.5rem 0.9rem;
+      border-radius: 8px;
+      border: 2px solid var(--border);
+      background: var(--btn-bg);
+      color: var(--text);
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .ctrl-btn:hover {
+      background: var(--btn-hover);
+    }
+
+    .ctrl-btn[aria-pressed="true"] {
+      border-color: var(--focus-ring);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+    }
+
+    .main {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 1.75rem 1.25rem 4rem;
+    }
+
+    .script-list {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+      font-size: var(--script-font-size);
+    }
+
+    .entry {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 1.15rem 1.35rem;
+      opacity: 0.62;
+      transition: opacity 0.2s ease, border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+      cursor: pointer;
+    }
+
+    .entry.is-current {
+      opacity: 1;
+      border-color: var(--focus-ring);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.28);
+    }
+
+    .entry--direction {
+      background: var(--direction-bg);
+      border-color: transparent;
+      border-left: 5px solid var(--direction-border);
+      color: var(--direction-text);
+      font-style: italic;
+    }
+
+    .entry--direction.is-current {
+      border-color: var(--focus-ring);
+      border-left-width: 6px;
+    }
+
+    .entry__speaker {
+      display: block;
+      font-size: 0.85em;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--speaker);
+      margin-bottom: 0.35rem;
+    }
+
+    .empty-state {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 2rem 1.5rem;
+      text-align: center;
+      font-size: 1.25rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar__inner">
+      <div>
+        <h1 class="scene-title" id="sceneHeading" aria-live="polite">1. The Annunciation (Mary’s House)</h1>
+        <div class="live-badge" id="liveStatus">Waiting for live scene…</div>
+      </div>
+
+      <div class="toolbar" role="toolbar" aria-label="Script reader controls">
+        <label class="sr-only" for="sceneSelect">Select scene</label>
+        <select id="sceneSelect" class="ctrl-select">
+          <option value="scene1.html">Scene 1: The Annunciation</option>
+          <option value="scene2.html">Scene 2: Joseph’s Dream</option>
+          <option value="scene3.html">Scene 3: Outside the Inn</option>
+          <option value="scene4.html">Scene 4: The Stable</option>
+          <option value="scene5.html">Scene 5: Shepherds’ Field</option>
+          <option value="scene6.html">Scene 6: Journey of the Magi</option>
+          <option value="scene7.html">Scene 7: Final Nativity</option>
+        </select>
+
+        <button type="button" id="followBtn" class="ctrl-btn" aria-pressed="true">Follow Live: ON</button>
+        <button type="button" id="fontDownBtn" class="ctrl-btn" aria-label="Decrease text size">A-</button>
+        <button type="button" id="fontUpBtn" class="ctrl-btn" aria-label="Increase text size">A+</button>
+        <button type="button" id="themeBtn" class="ctrl-btn" aria-pressed="false">Light Mode</button>
+      </div>
+    </div>
+    <div id="syncCodeBar" class="topbar__inner" style="margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px solid var(--border); display: none;">
+      <label for="scriptSyncInput" style="font-weight: 600;">Sync Code Required:</label>
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        <input id="scriptSyncInput" type="text" class="ctrl-select" placeholder="e.g., STAR-24" maxlength="20" />
+        <button type="button" id="scriptSyncJoinBtn" class="ctrl-btn">Connect</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main" id="mainContent">
+    <div id="scriptContainer" class="script-list" aria-live="polite"></div>
+  </main>
+
+  <script type="module">
+    import { ONIGHT_DIVINE_SCRIPTS } from '../shared/onightdivine-script.ts';
+    import { getSyncCodeFromUrl, normalizeSyncCode, subscribeCurrentScene, subscribeNarrators } from '../shared/onightdivine-sync.ts';
+
+    const SCENE_TITLES = {
+      'scene1.html': '1. The Annunciation (Mary’s House)',
+      'scene2.html': '2. Joseph’s Dream (Interior of Joseph’s House)',
+      'scene3.html': '3. Journey to Bethlehem & Outside the Inn',
+      'scene4.html': '4. The Birth of Jesus (The Stable)',
+      'scene5.html': '5. The Shepherds’ Field',
+      'scene6.html': '6. Journey of the Magi',
+      'scene7.html': '7. Final Nativity Tableau',
+    };
+
+    const params = new URLSearchParams(window.location.search);
+    const syncCode = getSyncCodeFromUrl();
+    const initialParam = params.get('scene');
+    let currentScene = ONIGHT_DIVINE_SCRIPTS[initialParam] ? initialParam : 'scene1.html';
+    let currentLineIdx = 0;
+    let followLive = !initialParam;
+    let narratorNames = {};
+    let fontScale = Number(localStorage.getItem('onightdivine_script_font_rem') || '1.45');
+
+    try {
+      narratorNames = JSON.parse(localStorage.getItem('onightdivine_narrator_names_v1') || '{}');
+    } catch {
+      narratorNames = {};
+    }
+
+    const headingEl = document.getElementById('sceneHeading');
+    const statusEl = document.getElementById('liveStatus');
+    const containerEl = document.getElementById('scriptContainer');
+    const sceneSelect = document.getElementById('sceneSelect');
+    const followBtn = document.getElementById('followBtn');
+    const themeBtn = document.getElementById('themeBtn');
+
+    function applyFontScale(next) {
+      fontScale = Math.max(1.0, Math.min(2.6, Math.round(next * 100) / 100));
+      document.documentElement.style.setProperty('--script-font-size', `${fontScale}rem`);
+      localStorage.setItem('onightdivine_script_font_rem', String(fontScale));
+    }
+
+    function applyTheme(isLight) {
+      document.body.classList.toggle('light-theme', isLight);
+      themeBtn.setAttribute('aria-pressed', String(isLight));
+      themeBtn.textContent = isLight ? 'Dark Mode' : 'Light Mode';
+      localStorage.setItem('onightdivine_script_light', isLight ? '1' : '0');
+    }
+
+    function updateFollowUI() {
+      followBtn.setAttribute('aria-pressed', String(followLive));
+      followBtn.textContent = followLive ? 'Follow Live: ON' : 'Follow Live: OFF';
+    }
+
+    function updateCurrentLineUI(shouldScroll = true) {
+      const items = Array.from(containerEl.querySelectorAll('.entry'));
+      if (!items.length) return;
+      currentLineIdx = Math.max(0, Math.min(items.length - 1, currentLineIdx));
+      items.forEach((el, idx) => {
+        const isCurr = idx === currentLineIdx;
+        el.classList.toggle('is-current', isCurr);
+        if (isCurr) {
+          el.setAttribute('aria-current', 'step');
+          if (shouldScroll) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        } else {
+          el.removeAttribute('aria-current');
+        }
+      });
+    }
+
+    function stepLine(delta) {
+      const items = containerEl.querySelectorAll('.entry');
+      if (!items.length) return;
+      currentLineIdx = Math.max(0, Math.min(items.length - 1, currentLineIdx + delta));
+      updateCurrentLineUI(true);
+    }
+
+    function renderScript(pageKey, liveTitle) {
+      const entries = ONIGHT_DIVINE_SCRIPTS[pageKey];
+      if (!entries) {
+        headingEl.textContent = liveTitle || 'Intermission / Song';
+        containerEl.innerHTML = `<div class="empty-state">Currently on <strong>${liveTitle || pageKey}</strong> (no narrator script on this slide). Use the dropdown above to preview any scene.</div>`;
+        return;
+      }
+
+      if (pageKey !== currentScene) {
+        currentLineIdx = 0;
+      }
+      currentScene = pageKey;
+      sceneSelect.value = pageKey;
+      headingEl.textContent = SCENE_TITLES[pageKey] || pageKey;
+      containerEl.innerHTML = '';
+
+      entries.forEach((entry) => {
+        const article = document.createElement('article');
+        article.className = entry.type === 'direction' ? 'entry entry--direction' : 'entry';
+
+        if (entry.speaker) {
+          const speaker = document.createElement('span');
+          speaker.className = 'entry__speaker';
+          const custom = narratorNames[entry.speaker] && narratorNames[entry.speaker].trim();
+          speaker.textContent = `${custom || entry.speaker}:`;
+          article.appendChild(speaker);
+        }
+
+        const p = document.createElement('p');
+        p.textContent = entry.text;
+        article.appendChild(p);
+        containerEl.appendChild(article);
+      });
+
+      updateCurrentLineUI(false);
+    }
+
+    function handleIncomingScene(page, title) {
+      if (!page) return;
+      statusEl.textContent = `Live stage: ${title || page}`;
+      if (followLive) {
+        renderScript(page, title);
+      }
+    }
+
+    sceneSelect.addEventListener('change', () => {
+      followLive = false;
+      updateFollowUI();
+      renderScript(sceneSelect.value);
+    });
+
+    followBtn.addEventListener('click', () => {
+      followLive = !followLive;
+      updateFollowUI();
+      if (followLive) {
+        renderScript(currentScene);
+      }
+    });
+
+    document.getElementById('fontDownBtn').addEventListener('click', () => applyFontScale(fontScale - 0.15));
+    document.getElementById('fontUpBtn').addEventListener('click', () => applyFontScale(fontScale + 0.15));
+    themeBtn.addEventListener('click', () => applyTheme(!document.body.classList.contains('light-theme')));
+
+    // Single tap anywhere on script advances 1 line; double tap goes back 1 line
+    const mainEl = document.getElementById('mainContent');
+    let tapTimer = 0;
+    mainEl.addEventListener('click', (e) => {
+      if (e.target && e.target.closest('button, select, input, a')) return;
+      if (tapTimer) {
+        clearTimeout(tapTimer);
+        tapTimer = 0;
+        stepLine(-1);
+      } else {
+        tapTimer = window.setTimeout(() => {
+          tapTimer = 0;
+          stepLine(1);
+        }, 240);
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === ' ') {
+        e.preventDefault();
+        stepLine(1);
+      } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stepLine(-1);
+      }
+    });
+
+    if (typeof BroadcastChannel !== 'undefined') {
+      const channel = new BroadcastChannel('christmas-program-remote');
+      channel.addEventListener('message', (event) => {
+        if (event.data?.type === 'scene-state') {
+          handleIncomingScene(event.data.page, event.data.title);
+        } else if (event.data?.action === 'update-narrators') {
+          narratorNames = event.data.names || {};
+          renderScript(currentScene);
+        }
+      });
+      channel.postMessage({ action: 'query-scene' });
+    }
+
+    const syncBar = document.getElementById('syncCodeBar');
+    const syncInput = document.getElementById('scriptSyncInput');
+    const syncJoinBtn = document.getElementById('scriptSyncJoinBtn');
+
+    if (syncCode) {
+      statusEl.textContent = `Sync Code: ${syncCode} — Waiting for live scene…`;
+      subscribeNarrators(syncCode, (names) => {
+        narratorNames = names || {};
+        renderScript(currentScene);
+      });
+
+      subscribeCurrentScene(syncCode, (state) => {
+        if (state?.page) {
+          handleIncomingScene(state.page, state.title);
+        }
+      });
+    } else if (syncBar) {
+      syncBar.style.display = 'flex';
+      statusEl.textContent = 'Enter a Sync Code above to follow live';
+      const join = () => {
+        const code = normalizeSyncCode(syncInput.value);
+        if (!code) return;
+        const nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.set('sync-code', code);
+        window.location.href = nextUrl.toString();
+      };
+      syncJoinBtn?.addEventListener('click', join);
+      syncInput?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') join();
+      });
+    }
+
+    applyFontScale(fontScale);
+    applyTheme(localStorage.getItem('onightdivine_script_light') === '1');
+    updateFollowUI();
+    renderScript(currentScene);
+  </script>
+</body>
+</html>

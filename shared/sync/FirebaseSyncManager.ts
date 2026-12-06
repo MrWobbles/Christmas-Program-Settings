@@ -1,4 +1,4 @@
-import { initializeApp, type FirebaseApp } from 'firebase/app';
+import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
 import {
   getDatabase,
   ref,
@@ -78,8 +78,8 @@ export class FirebaseSyncManager {
         (globalThis as any).process = { env: {} } as any;
       }
 
-      this.app = initializeApp(config);
-      this.db = getDatabase(this.app, config.databaseURL);
+      this.app = getApps().length ? getApps()[0] : initializeApp(config);
+      this.db = getDatabase(this.app);
       this.initialized = true;
       console.log('[Firebase] Initialized successfully');
     } catch (err) {
