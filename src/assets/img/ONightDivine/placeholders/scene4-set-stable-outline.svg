@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <rect width="1920" height="1080" fill="none"/>
+  <path d="M420 900 L420 420 L960 180 L1500 420 L1500 900" fill="none" stroke="#d6b48a" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+  <g opacity="0.28" font-family="Segoe UI, sans-serif" text-anchor="middle">
+    <text x="960" y="1015" fill="#e2e8f0" font-size="26" font-weight="600">[PLACEHOLDER] Scene 4 Set Piece: Stable Structure Outline</text>
+    <text x="960" y="1048" fill="#94a3b8" font-size="18">Cutout projection or actor-formed stable outline</text>
+  </g>
+</svg>

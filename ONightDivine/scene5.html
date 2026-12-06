@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scene 5: The Shepherds’ Field — O Night Divine</title>
+  <link rel="stylesheet" href="../shared/shadow-play.css" />
+</head>
+<body>
+  <main class="stage" aria-label="Scene 5: The Shepherds’ Field">
+    <!-- Background Scene: Open grassy hills/field under the night sky -->
+    <div class="layer layer--bg bg-shepherds-field" style="background-image: url('../img/ONightDivine/placeholders/ShepherdsField.jpeg'); background-size: cover; background-position: center;"></div>
+
+    <!-- Lighting/Graphic Effect: Sudden flash of bright light or starry burst for Angel of the Lord & heavenly host -->
+    <div class="layer layer--effect light-burst js-effect-layer" aria-hidden="true"></div>
+
+    <!-- Key Graphic Element: The bright Star appearing suddenly in the sky -->
+    <div class="layer layer--star js-star-layer" aria-hidden="true">
+      <div class="bright-star" style="top: 14%; left: 50%;"></div>
+    </div>
+  </main>
+
+  <aside class="tech-hud is-hidden" aria-label="Scene 5 Tech Notes">
+    <h2>5. The Shepherds’ Field</h2>
+    <ul>
+      <li><strong>Background Scene:</strong> Open grassy hills/field under the night sky. <code>ShepherdsField.jpeg</code></li>
+      <li><strong>Background Projection:</strong> Deep starry night sky.</li>
+      <li><strong>Lighting/Graphic Effect:</strong> Sudden flash of bright light / starry burst for Angel of the Lord and heavenly host.</li>
+      <li><strong>Key Graphic Element:</strong> Bright Star appearing suddenly in the sky. <code>scene5-gfx-bright-star.svg</code></li>
+    </ul>
+    <div class="tech-controls">
+      <button type="button" class="tech-btn" data-action="effect">Toggle Angel Burst (Space / L)</button>
+      <button type="button" class="tech-btn" data-action="star">Toggle Bright Star (S)</button>
+    </div>
+  </aside>
+
+  <script type="module" src="../shared/scene-controls.js"></script>
+</body>
+</html>

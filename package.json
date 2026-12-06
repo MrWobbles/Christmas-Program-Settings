@@ -4,7 +4,10 @@
   "description": "Room 2 scene with lyrics and audio",
   "type": "module",
   "scripts": {
-    "dev": "vite --open src/html/spotify.html",
+    "dev": "vite --open",
+    "play": "node scripts/run-play.mjs",
+    "dev:onightdivine": "node scripts/run-play.mjs ONightDivine",
+    "dev:2025": "node scripts/run-play.mjs 2025XMasTour",
     "build": "vite build",
     "preview": "vite preview",
     "serve:dist": "vite build && vite preview --open"

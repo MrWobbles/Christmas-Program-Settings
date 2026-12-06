@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>O Night Divine — Shadow Play Hub &amp; Checklist</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #0b1120;
+      color: #e2e8f0;
+      line-height: 1.5;
+      padding: 2rem 1.25rem 4rem;
+    }
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+      padding-bottom: 1.25rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+    .subtitle {
+      color: #94a3b8;
+      font-size: 0.95rem;
+      margin-top: 0.2rem;
+    }
+    .header-actions {
+      display: flex;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.55rem 0.95rem;
+      border-radius: 8px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: #1e293b;
+      color: #f8fafc;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .btn:hover { background: #334155; }
+    .btn--primary {
+      background: #e11d48;
+      border-color: #f43f5e;
+      color: #ffffff;
+    }
+    .btn--primary:hover { background: #be123c; }
+    .progress-card {
+      background: #111827;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 1rem 1.25rem;
+      margin-bottom: 1.75rem;
+    }
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      margin-bottom: 0.55rem;
+      color: #cbd5e1;
+    }
+    .progress-bar {
+      width: 100%;
+      height: 10px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #f43f5e, #f59e0b, #10b981);
+      transition: width 0.25s ease;
+    }
+    .shortcuts-tip {
+      margin-top: 0.75rem;
+      font-size: 0.82rem;
+      color: #94a3b8;
+    }
+    .shortcuts-tip kbd {
+      background: #1e293b;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 0.78rem;
+      color: #e2e8f0;
+    }
+    .grid {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    .card {
+      background: #111827;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 1.15rem 1.25rem;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 0.85rem;
+      flex-wrap: wrap;
+    }
+    .card-title {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: #fde68a;
+    }
+    .checklist {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+    .check-item label {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.65rem;
+      cursor: pointer;
+      font-size: 0.92rem;
+    }
+    .check-item input[type="checkbox"] {
+      margin-top: 0.25rem;
+      width: 16px;
+      height: 16px;
+      accent-color: #10b981;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .check-item.is-done .item-text {
+      text-decoration: line-through;
+      color: #64748b;
+    }
+    .item-tag {
+      display: inline-block;
+      font-size: 0.74rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(148, 163, 184, 0.15);
+      color: #cbd5e1;
+      margin-right: 0.35rem;
+    }
+    code {
+      background: rgba(59, 130, 246, 0.14);
+      color: #93c5fd;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 0.8rem;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>O Night Divine — Shadow Play</h1>
+        <p class="subtitle">Title screen, 7 projection/shadow scenes, and production checklist</p>
+      </div>
+      <div class="header-actions">
+        <a class="btn btn--primary" href="./title.html">Launch Title Screen</a>
+        <a class="btn" href="./scene1.html">Start Scene 1</a>
+        <button type="button" class="btn" id="resetBtn">Reset Checklist</button>
+      </div>
+    </header>
+
+    <section class="progress-card" aria-label="Production Progress">
+      <div class="progress-header">
+        <span>Overall Preparation Progress</span>
+        <span id="progressText">0 / 0 completed</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+      <p class="shortcuts-tip">
+        Projection shortcuts on any slide:
+        <kbd>←</kbd>/<kbd>→</kbd> prev/next ·
+        <kbd>Space</kbd> next word (songs) / lighting burst (scenes) ·
+        <kbd>Enter</kbd> next verse (songs) ·
+        <kbd>S</kbd> star ·
+        <kbd>F</kbd> fade (Scene 7) ·
+        <kbd>I</kbd> tech info / timing
+      </p>
+    </section>
+
+    <main class="grid" id="scenesContainer"></main>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'onightdivine_checklist_v1';
+
+    const SCENES = [
+      {
+        id: 'title',
+        title: 'Title Screen',
+        href: './title.html',
+        btnLabel: 'Open Title Screen',
+        items: [
+          {
+            id: 'title-img',
+            tag: 'Graphic',
+            text: 'Title image on white background',
+            file: 'src/assets/img/ONightDivine/ONightDivine_slide_72dpi.png'
+          }
+        ]
+      },
+      {
+        id: 'song1',
+        title: 'Song 1: "Amazing Grace" (Hymn #258)',
+        href: './song1-amazing-grace.html',
+        btnLabel: 'Open Song 1',
+        items: [
+          { id: 'song1-lyrics', tag: 'Lyrics', text: 'Opening prelude before the play begins (Verses 1–4)', file: 'ONightDivine/song1-amazing-grace.html' },
+          { id: 'song1-timing', tag: 'Audio & Timing', text: 'Add Amazing Grace audio & set verse timings (press I then T while playing)', file: 'src/assets/audio/Amazing Grace.mp3' }
+        ]
+      },
+      {
+        id: 'scene1',
+        title: '1. The Annunciation (Mary’s House)',
+        href: './scene1.html',
+        btnLabel: 'Open Scene 1',
+        items: [
+          { id: 's1-bg', tag: 'Background', text: 'Calm, starry night in Nazareth (Starry night sky projection)', file: 'src/assets/img/ONightDivine/placeholders/starry-night.jpg' },
+          { id: 's1-set', tag: 'Set Piece', text: 'Mary’s House', file: 'src/assets/img/ONightDivine/placeholders/marys-house.png' },
+          { id: 's1-bed', tag: 'Set Piece', text: 'Mary’s Bed / Cot (physical prop)', file: null },
+          { id: 's1-fx', tag: 'Lighting/FX', text: 'Bright light burst or starburst projection for Gabriel’s entrance', file: 'src/assets/img/ONightDivine/placeholders/scene1-fx-gabriel-starburst.svg' }
+        ]
+      },
+      {
+        id: 'song2',
+        title: 'Song 2: "O Come, O Come, Emmanuel" (Hymn #66)',
+        href: './song2-emmanuel.html',
+        btnLabel: 'Open Song 2',
+        items: [
+          { id: 'song2-lyrics', tag: 'Lyrics', text: 'Following Mary’s prayer after the Annunciation — Narrators 1 & 2 to 3 & 4 (Verses 1–3 + Refrain, timed from 2025: 12s, 65s, 115s)', file: 'ONightDivine/song2-emmanuel.html' }
+        ]
+      },
+      {
+        id: 'scene2',
+        title: '2. Joseph’s Dream (Interior of Joseph’s House)',
+        href: './scene2.html',
+        btnLabel: 'Open Scene 2',
+        items: [
+          { id: 's2-bg', tag: 'Background', text: 'Interior of Joseph’s home at night / Color shift transition projection', file: 'src/assets/img/ONightDivine/placeholders/joseph-house-inside.jpeg' },
+          { id: 's2-fx', tag: 'Lighting/FX', text: 'Soft dream lighting burst for Gabriel’s appearance', file: null }
+        ]
+      },
+      {
+        id: 'scene3',
+        title: '3. Journey to Bethlehem & Outside the Inn',
+        href: './scene3.html',
+        btnLabel: 'Open Scene 3',
+        items: [
+          { id: 's3-bg', tag: 'Background', text: 'Cold nighttime exterior of the inn in Bethlehem (includes donkey in image)', file: 'src/assets/img/ONightDivine/placeholders/bg-inn.png' },
+          { id: 's3-set', tag: 'Set Piece', text: 'Silhouette of the Innkeeper’s house / exterior inn wall with yellow lit window accents', file: 'src/assets/img/ONightDivine/placeholders/scene3-set-inn-silhouette.svg' }
+        ]
+      },
+      {
+        id: 'scene4',
+        title: '4. The Birth of Jesus (The Stable)',
+        href: './scene4.html',
+        btnLabel: 'Open Scene 4',
+        items: [
+          { id: 's4-bg', tag: 'Background', text: 'Interior of the stable', file: 'src/assets/img/ONightDivine/placeholders/stable.jpeg' },
+          { id: 's4-set', tag: 'Set Piece', text: 'Outline of a stable structure (cutout projection/set piece or two actors)', file: null },
+          { id: 's4-prop', tag: 'Shadow Prop', text: 'Manger silhouette placed central to Mary and Joseph', file: null },
+          { id: 's4-animals', tag: 'Cardboard', text: 'Stable animals cardboard cutouts (donkey, ox/cow, sheep)', file: null }
+        ]
+      },
+      {
+        id: 'song3',
+        title: 'Song 3: "Joy to the World" (Hymn #82)',
+        href: './song3-joy-to-the-world.html',
+        btnLabel: 'Open Song 3',
+        items: [
+          { id: 'song3-lyrics', tag: 'Lyrics', text: 'After Joseph names baby Jesus in the stable — Narrators 3 & 4 to 5 & 6 (Verses 1–3, timed from 2025: 12s, 51s, 90s)', file: 'ONightDivine/song3-joy-to-the-world.html' }
+        ]
+      },
+      {
+        id: 'scene5',
+        title: '5. The Shepherds’ Field',
+        href: './scene5.html',
+        btnLabel: 'Open Scene 5',
+        items: [
+          { id: 's5-bg', tag: 'Background', text: 'Open grassy hills/field under deep starry night sky', file: 'src/assets/img/ONightDivine/placeholders/ShepherdsField.jpeg' },
+          { id: 's5-fx', tag: 'Lighting/FX', text: 'Sudden flash of bright light or starry burst for Angel of the Lord and heavenly host', file: null },
+          { id: 's5-star', tag: 'Key Graphic', text: 'Bright Star appearing suddenly in the sky (projected or illuminated above screen)', file: null },
+          { id: 's5-sheep', tag: 'Cardboard', text: 'Sheep & lambs cardboard cutouts', file: null },
+          { id: 's5-children', tag: 'Children', text: 'Children as shepherds & heavenly host angels', file: null }
+        ]
+      },
+      {
+        id: 'scene6',
+        title: '6. Journey of the Magi',
+        href: './scene6.html',
+        btnLabel: 'Open Scene 6',
+        items: [
+          { id: 's6-bg', tag: 'Background', text: 'The East / Desert journey under the night sky', file: 'src/assets/img/ONightDivine/placeholders/desert-road.png' },
+          { id: 's6-camels', tag: 'Cardboard', text: 'Camels cardboard cutouts for the Magi', file: null }
+        ]
+      },
+      {
+        id: 'scene7',
+        title: '7. Final Nativity Tableau',
+        href: './scene7.html',
+        btnLabel: 'Open Scene 7',
+        items: [
+          { id: 's7-bg', tag: 'Background', text: 'Full Nativity scene at the stable', file: 'src/assets/img/ONightDivine/placeholders/stable.jpeg' },
+          { id: 's7-cast', tag: 'Cast & Props', text: 'Full cast & cardboard animals in place (Mary, Joseph, Baby, Animals, Shepherds, Angels, Magi)', file: null },
+          { id: 's7-fade', tag: 'Lighting/FX', text: 'Final gradual light fade cue verified (press F on Scene 7)', file: null }
+        ]
+      },
+      {
+        id: 'song4',
+        title: 'Song 4: "Silent Night"',
+        href: './song4-silent-night.html',
+        btnLabel: 'Open Song 4',
+        items: [
+          { id: 'song4-lyrics', tag: 'Lyrics', text: 'Closing song following the final Nativity tableau and lights fade (Verses 1–3, timed from 2025: 15s, 59s, 103s)', file: 'ONightDivine/song4-silent-night.html' }
+        ]
+      },
+      {
+        id: 'props-cast',
+        title: 'Cardboard Animals & Children Throughout',
+        href: null,
+        btnLabel: '',
+        items: [
+          { id: 'prop-donkey', tag: 'Cardboard', text: 'Donkey cutout (Scenes 4, 7)', file: null },
+          { id: 'prop-ox', tag: 'Cardboard', text: 'Ox / Cow cutout (Scenes 4, 7)', file: null },
+          { id: 'prop-sheep', tag: 'Cardboard', text: 'Sheep & Lamb cutouts (Scenes 4, 5, 7)', file: null },
+          { id: 'prop-camels', tag: 'Cardboard', text: 'Camel cutouts (Scenes 6, 7)', file: null },
+          { id: 'prop-doves', tag: 'Cardboard', text: 'Birds / Doves or extra stable animals (optional)', file: null },
+          { id: 'cast-children-shepherds', tag: 'Children', text: 'Children — Shepherds (Scenes 5, 7)', file: null },
+          { id: 'cast-children-angels', tag: 'Children', text: 'Children — Angels / Heavenly Host (Scenes 5, 7)', file: null },
+          { id: 'cast-children-townsfolk', tag: 'Children', text: 'Children — Townsfolk / Travelers / Animals helpers throughout', file: null }
+        ]
+      }
+    ];
+
+    function loadState() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      } catch {
+        return {};
+      }
+    }
+
+    function saveState(state) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function updateProgress() {
+      const checkboxes = document.querySelectorAll('.check-item input[type="checkbox"]');
+      const checked = Array.from(checkboxes).filter((cb) => cb.checked).length;
+      const total = checkboxes.length;
+      document.getElementById('progressText').textContent = `${checked} / ${total} completed`;
+      document.getElementById('progressFill').style.width = total ? `${(checked / total) * 100}%` : '0%';
+    }
+
+    function render() {
+      const state = loadState();
+      const container = document.getElementById('scenesContainer');
+      container.innerHTML = '';
+
+      SCENES.forEach((scene) => {
+        const card = document.createElement('section');
+        card.className = 'card';
+
+        const header = document.createElement('div');
+        header.className = 'card-header';
+
+        const h2 = document.createElement('h2');
+        h2.className = 'card-title';
+        h2.textContent = scene.title;
+
+        header.appendChild(h2);
+        if (scene.href) {
+          const link = document.createElement('a');
+          link.className = 'btn';
+          link.href = scene.href;
+          link.textContent = scene.btnLabel;
+          header.appendChild(link);
+        }
+        card.appendChild(header);
+
+        const ul = document.createElement('ul');
+        ul.className = 'checklist';
+
+        scene.items.forEach((item) => {
+          const li = document.createElement('li');
+          li.className = 'check-item' + (state[item.id] ? ' is-done' : '');
+
+          const label = document.createElement('label');
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.checked = Boolean(state[item.id]);
+          cb.addEventListener('change', () => {
+            const nextState = loadState();
+            nextState[item.id] = cb.checked;
+            saveState(nextState);
+            li.classList.toggle('is-done', cb.checked);
+            updateProgress();
+          });
+
+          const span = document.createElement('span');
+          span.className = 'item-text';
+          span.innerHTML = `<span class="item-tag">${item.tag}</span>${item.text}` +
+            (item.file ? ` <br><code>${item.file}</code>` : '');
+
+          label.appendChild(cb);
+          label.appendChild(span);
+          li.appendChild(label);
+          ul.appendChild(li);
+        });
+
+        card.appendChild(ul);
+        container.appendChild(card);
+      });
+
+      updateProgress();
+    }
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_KEY);
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>

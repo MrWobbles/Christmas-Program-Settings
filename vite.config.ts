@@ -1,7 +1,16 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'path';
-import { copyFileSync, readdirSync, unlinkSync, rmdirSync, readFileSync, writeFileSync } from 'fs';
-import { join } from 'path';
+
+const PLAY_ALIASES: Record<string, string> = {
+  onightdivine: 'ONightDivine',
+  '2026': 'ONightDivine',
+  '2025xmastour': '2025XMasTour',
+  '2025': '2025XMasTour',
+};
+
+const rawPlay = (process.env.PLAY || process.env.VITE_PLAY || 'ONightDivine').trim();
+const activePlay = PLAY_ALIASES[rawPlay.toLowerCase()] || rawPlay;
+const openTarget = `/shared/control.html?play=${encodeURIComponent(activePlay)}`;
 
 export default defineConfig({
   root: '.',
@@ -11,7 +20,7 @@ export default defineConfig({
     host: '127.0.0.1',
     port: 5173,
     strictPort: true,
-    open: 'src/html/spotify.html',
+    open: openTarget,
     proxy: {
       '/caldav-proxy': {
         target: 'https://caldav.icloud.com',
@@ -34,15 +43,28 @@ export default defineConfig({
   optimizeDeps: {
     // Limit dependency scan to our app pages so Vite does not crawl the entire user profile for *.html
     entries: [
-      resolve(__dirname, 'src/html/room1.html'),
-      resolve(__dirname, 'src/html/room2.html'),
-      resolve(__dirname, 'src/html/room3.html'),
-      resolve(__dirname, 'src/html/room4.html'),
-      resolve(__dirname, 'src/html/room5.html'),
-      resolve(__dirname, 'src/html/control.html'),
-      resolve(__dirname, 'src/html/timing.html'),
-      resolve(__dirname, 'src/html/index.html'),
-      resolve(__dirname, 'src/html/spotify.html')
+      resolve(__dirname, 'index.html'),
+      resolve(__dirname, 'shared/control.html'),
+      resolve(__dirname, '2025XMasTour/room1.html'),
+      resolve(__dirname, '2025XMasTour/room2.html'),
+      resolve(__dirname, '2025XMasTour/room3.html'),
+      resolve(__dirname, '2025XMasTour/room4.html'),
+      resolve(__dirname, '2025XMasTour/room5.html'),
+      resolve(__dirname, '2025XMasTour/timing.html'),
+      resolve(__dirname, '2025XMasTour/spotify.html'),
+      resolve(__dirname, 'ONightDivine/index.html'),
+      resolve(__dirname, 'ONightDivine/title.html'),
+      resolve(__dirname, 'ONightDivine/scene1.html'),
+      resolve(__dirname, 'ONightDivine/scene2.html'),
+      resolve(__dirname, 'ONightDivine/scene3.html'),
+      resolve(__dirname, 'ONightDivine/scene4.html'),
+      resolve(__dirname, 'ONightDivine/scene5.html'),
+      resolve(__dirname, 'ONightDivine/scene6.html'),
+      resolve(__dirname, 'ONightDivine/scene7.html'),
+      resolve(__dirname, 'ONightDivine/song1-amazing-grace.html'),
+      resolve(__dirname, 'ONightDivine/song2-emmanuel.html'),
+      resolve(__dirname, 'ONightDivine/song3-joy-to-the-world.html'),
+      resolve(__dirname, 'ONightDivine/song4-silent-night.html')
     ]
   },
   build: {
@@ -50,47 +72,29 @@ export default defineConfig({
     emptyOutDir: true,
     rollupOptions: {
       input: {
-        room1: resolve(__dirname, 'src/html/room1.html'),
-        room2: resolve(__dirname, 'src/html/room2.html'),
-        room3: resolve(__dirname, 'src/html/room3.html'),
-        room4: resolve(__dirname, 'src/html/room4.html'),
-        room5: resolve(__dirname, 'src/html/room5.html'),
-        control: resolve(__dirname, 'src/html/control.html'),
-        timing: resolve(__dirname, 'src/html/timing.html'),
-        index: resolve(__dirname, 'src/html/index.html'),
-        spotify: resolve(__dirname, 'src/html/spotify.html')
+        index: resolve(__dirname, 'index.html'),
+        control: resolve(__dirname, 'shared/control.html'),
+        room1: resolve(__dirname, '2025XMasTour/room1.html'),
+        room2: resolve(__dirname, '2025XMasTour/room2.html'),
+        room3: resolve(__dirname, '2025XMasTour/room3.html'),
+        room4: resolve(__dirname, '2025XMasTour/room4.html'),
+        room5: resolve(__dirname, '2025XMasTour/room5.html'),
+        timing: resolve(__dirname, '2025XMasTour/timing.html'),
+        spotify: resolve(__dirname, '2025XMasTour/spotify.html'),
+        onightdivineIndex: resolve(__dirname, 'ONightDivine/index.html'),
+        onightdivineTitle: resolve(__dirname, 'ONightDivine/title.html'),
+        onightdivineScene1: resolve(__dirname, 'ONightDivine/scene1.html'),
+        onightdivineScene2: resolve(__dirname, 'ONightDivine/scene2.html'),
+        onightdivineScene3: resolve(__dirname, 'ONightDivine/scene3.html'),
+        onightdivineScene4: resolve(__dirname, 'ONightDivine/scene4.html'),
+        onightdivineScene5: resolve(__dirname, 'ONightDivine/scene5.html'),
+        onightdivineScene6: resolve(__dirname, 'ONightDivine/scene6.html'),
+        onightdivineScene7: resolve(__dirname, 'ONightDivine/scene7.html'),
+        onightdivineSong1: resolve(__dirname, 'ONightDivine/song1-amazing-grace.html'),
+        onightdivineSong2: resolve(__dirname, 'ONightDivine/song2-emmanuel.html'),
+        onightdivineSong3: resolve(__dirname, 'ONightDivine/song3-joy-to-the-world.html'),
+        onightdivineSong4: resolve(__dirname, 'ONightDivine/song4-silent-night.html')
       }
     }
-  },
-  plugins: [
-    {
-      name: 'flatten-html',
-      apply: 'build', // Only run during build, not dev server
-      closeBundle() {
-        // Move HTML files from dist/src/html to dist root
-        const htmlDir = join(__dirname, 'dist', 'src', 'html');
-        const distDir = join(__dirname, 'dist');
-
-        try {
-          const files = readdirSync(htmlDir);
-          files.forEach(file => {
-            if (file.endsWith('.html')) {
-              const filePath = join(htmlDir, file);
-              let content = readFileSync(filePath, 'utf-8');
-              // Fix asset paths: change ../assets/ to ./assets/
-              content = content.replace(/\.\.\//g, './');
-              const destPath = join(distDir, file);
-              writeFileSync(destPath, content);
-              unlinkSync(filePath);
-            }
-          });
-          // Remove empty src/html directory structure
-          rmdirSync(htmlDir);
-          rmdirSync(join(__dirname, 'dist', 'src'));
-        } catch (err) {
-          console.warn('Could not flatten HTML files:', err);
-        }
-      }
-    }
-  ]
+  }
 });

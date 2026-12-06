@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scene 1: The Annunciation (Mary’s House) — O Night Divine</title>
+  <link rel="stylesheet" href="../shared/shadow-play.css" />
+</head>
+<body>
+  <main class="stage" aria-label="Scene 1: The Annunciation (Mary’s House)">
+    <!-- Background Scene: Calm, starry night in Nazareth -->
+    <div class="layer layer--bg bg-starry-night" style="background-image: url('../img/ONightDivine/placeholders/starry-night.jpg'); background-size: cover; background-position: center;"></div>
+
+    <!-- Set Piece: Mary's House -->
+    <div class="layer layer--set">
+      <img class="placeholder-img placeholder-img--contain" src="../img/ONightDivine/placeholders/marys-house.png" alt="Mary's House" />
+    </div>
+
+    <!-- Lighting/Graphic Effect: Bright light burst or starburst projection for Gabriel's entrance -->
+    <div class="layer layer--effect light-burst js-effect-layer" aria-hidden="true"></div>
+  </main>
+
+  <aside class="tech-hud is-hidden" aria-label="Scene 1 Tech Notes">
+    <h2>1. The Annunciation (Mary’s House)</h2>
+    <ul>
+      <li><strong>Background Scene:</strong> Calm, starry night in Nazareth. <code>starry-night.jpg</code></li>
+      <li><strong>Set Piece:</strong> Mary’s House. <code>marys-house.png</code></li>
+      <li><strong>Background Projection:</strong> Starry night sky.</li>
+      <li><strong>Lighting/Graphic Effect:</strong> Bright light burst or starburst projection for Gabriel's entrance.</li>
+    </ul>
+    <div class="tech-controls">
+      <button type="button" class="tech-btn" data-action="effect">Toggle Gabriel Starburst (Space / L)</button>
+    </div>
+  </aside>
+
+  <script type="module" src="../shared/scene-controls.js"></script>
+</body>
+</html>

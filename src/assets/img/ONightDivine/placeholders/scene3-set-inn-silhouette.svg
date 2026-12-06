@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <rect width="1920" height="1080" fill="none"/>
+  <path d="M1100 900 L1100 340 L1460 220 L1820 340 L1820 900 Z" fill="#050811" opacity="0.92"/><rect x="1240" y="460" width="110" height="130" rx="6" fill="#facc15" opacity="0.78"/><rect x="1550" y="460" width="110" height="130" rx="6" fill="#facc15" opacity="0.78"/>
+  <g opacity="0.28" font-family="Segoe UI, sans-serif" text-anchor="middle">
+    <text x="960" y="1015" fill="#e2e8f0" font-size="26" font-weight="600">[PLACEHOLDER] Scene 3 Set Piece: Innkeeper House & Lit Windows</text>
+    <text x="960" y="1048" fill="#94a3b8" font-size="18">Exterior inn wall silhouette with yellow lit window accents</text>
+  </g>
+</svg>

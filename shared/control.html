@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Christmas Program - Control Panel</title>
+</head>
+
+<body class="control-panel">
+  <!-- Skip to main content link -->
+  <a href="#mainContent" class="skip-link">Skip to main content</a>
+
+  <!-- Menu Overlay -->
+  <div class="menu-overlay" id="menuOverlay" aria-hidden="true"></div>
+
+  <!-- Menu Panel -->
+  <div class="menu-panel" id="menuPanel" role="navigation" aria-label="Main menu">
+    <!-- Code Setup Section -->
+    <section class="menu-section code-setup" id="codeSetupSection" aria-label="Sync code setup">
+      <h2>Sync Code Setup</h2>
+      <div class="setup-form">
+        <div class="form-group">
+          <label for="syncCodeInput">Enter Sync Code:</label>
+          <input type="text" id="syncCodeInput" placeholder="e.g., CHRISTMAS-2025" maxlength="20"
+            aria-describedby="codeInputHint" />
+          <p class="form-hint" id="codeInputHint">Use the same code on all room displays for synchronization</p>
+        </div>
+        <div class="form-actions">
+          <button id="connectBtn" class="btn btn-primary">Connect</button>
+          <button id="addCodeBtn" class="btn btn-secondary">Add Code to List</button>
+        </div>
+      </div>
+
+      <!-- Saved Codes -->
+      <div class="saved-codes">
+        <h3>Registered Codes</h3>
+        <div id="codesList" class="codes-list"></div>
+        <p class="codes-hint" id="codesHint">No codes registered yet. Enter a code above to get started.</p>
+      </div>
+    </section>
+
+    <!-- Global Controls (in menu) -->
+    <section class="menu-section global-controls-menu" id="globalControlsMenu" style="display: none;">
+      <h2>Global Commands</h2>
+      <div class="control-buttons">
+        <button id="globalPlayBtn" class="btn btn-success">Play All</button>
+        <button id="globalPauseBtn" class="btn btn-warning">Pause All</button>
+        <button id="globalStopBtn" class="btn btn-danger">Stop All</button>
+        <button id="globalResetBtn" class="btn btn-info">Reset All</button>
+      </div>
+    </section>
+
+    <!-- Room Share Links (in menu) -->
+    <section class="menu-section room-links-menu" id="roomLinksMenu" style="display: none;">
+      <h2>Room URLs</h2>
+      <p class="form-hint">Share or paste these URLs into each room device (sync code auto-filled).</p>
+      <div class="room-links-actions">
+        <button id="copyAllLinksBtn" class="btn btn-secondary">Copy All</button>
+      </div>
+      <div id="roomLinksList" class="room-links-list"></div>
+    </section>
+
+    <!-- Disconnect (in menu) -->
+    <div class="menu-section disconnect-section" id="disconnectSection" style="display: none;">
+      <button id="disconnectBtn" class="btn btn-secondary">Disconnect</button>
+    </div>
+  </div>
+
+  <!-- Menu Toggle Button -->
+  <button class="menu-toggle" id="menuToggleBtn">☰</button>
+
+  <div class="control-container">
+    <!-- Header -->
+    <header class="control-header">
+      <h1>Christmas Program Control Panel</h1>
+      <p class="control-subtitle" id="controlSubtitle">Remote control &amp; program runner</p>
+      <div class="play-switcher" id="playSwitcher" style="margin-top: 12px; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">
+        <a href="?play=ONightDivine" class="btn btn-secondary" data-play-link="ONightDivine">O Night Divine (2026)</a>
+        <a href="?play=2025XMasTour" class="btn btn-secondary" data-play-link="2025XMasTour">2025 Christmas Tour</a>
+      </div>
+    </header>
+
+    <!-- O Night Divine Admin & Runner Section -->
+    <section class="control-section" id="onightDivineAdminSection" style="display: none;">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
+        <div>
+          <h2>O Night Divine — Program Admin &amp; Runner</h2>
+          <p class="form-hint">Launch cues in a presentation tab or open the production checklist.</p>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <a href="../ONightDivine/index.html" target="_blank" class="btn btn-secondary">Hub &amp; Checklist</a>
+          <a href="../ONightDivine/title.html" target="onightdivine-stage" class="btn btn-primary">Launch Title Screen</a>
+        </div>
+      </div>
+      <div class="stage-controls-panel">
+        <h3 id="liveStageHeading" class="stage-controls-heading">Live Stage Controls</h3>
+
+        <div class="stage-controls-nav">
+          <button type="button" class="btn btn-secondary" data-remote-action="prev-page">◀ Prev Scene / Verse</button>
+          <button type="button" class="btn btn-secondary" data-remote-action="next-page">Next Scene / Verse ▶</button>
+        </div>
+
+        <div id="songLyricsControls" class="stage-controls-song" style="display: none;">
+          <div class="stage-controls-squares">
+            <button type="button" class="btn btn-primary btn-square" data-remote-action="next-word">Next Word<br><small>(Space)</small></button>
+            <button type="button" class="btn btn-primary btn-square" data-remote-action="next-verse">Next Verse<br><small>(Enter)</small></button>
+          </div>
+          <button type="button" class="btn btn-warning btn-full-width" data-remote-action="reset-words">Reset Words (Ctrl+R)</button>
+        </div>
+
+        <div id="sceneEffectsControls" class="stage-controls-effects" style="display: none;">
+          <button type="button" class="btn btn-info" data-remote-action="toggle-effect">Lighting Burst (L)</button>
+          <button type="button" class="btn btn-info" data-remote-action="toggle-star">Bright Star (S)</button>
+          <button type="button" class="btn btn-secondary" data-remote-action="toggle-shift">Color Shift (Scene 2)</button>
+          <button type="button" class="btn btn-danger" data-remote-action="toggle-fade">Final Fade (F)</button>
+        </div>
+
+        <div id="glowPositionControl" class="glow-position-control" style="display: none;">
+          <div class="glow-position-header">
+            <span>Glow Position (drag to move)</span>
+            <span id="glowPositionReadout">50% × 35%</span>
+            <button type="button" id="glowResetBtn" class="btn btn-secondary btn-small">Reset</button>
+          </div>
+          <div id="glowPositionPad" class="glow-position-pad" role="slider" aria-label="Drag to position glow on stage" tabindex="0">
+            <div id="glowDragHandle" class="glow-drag-handle"></div>
+          </div>
+        </div>
+
+        <details id="advancedControlsDropdown" class="stage-controls-advanced" style="display: none;">
+          <summary>Advanced Controls</summary>
+          <div class="stage-controls-advanced__body">
+            <button type="button" class="btn btn-secondary btn-small" data-remote-action="toggle-hud">Tech Info (I)</button>
+            <button type="button" class="btn btn-secondary btn-small" data-remote-action="mark-time">Mark Verse Time (T)</button>
+            <button type="button" class="btn btn-secondary btn-small" data-remote-action="mark-word">Mark Word Time (W)</button>
+          </div>
+        </details>
+      </div>
+      <div id="onightDivineCueList" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px;"></div>
+    </section>
+
+    <!-- Control Section -->
+    <section class="control-section playback-control" id="playbackSection" style="display: none;">
+      <h2>Playback Control</h2>
+
+      <!-- Room Status -->
+      <div class="room-status-container">
+        <h3>Connected Rooms</h3>
+        <div id="roomStatusGrid" class="room-status-grid"></div>
+        <p id="noRoomsMessage" class="no-rooms-message">Waiting for room connections...</p>
+      </div>
+
+      <!-- Per-Room Controls -->
+      <div class="per-room-controls">
+        <h3>Lyrics &amp; Word Controls</h3>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px;">
+          <button type="button" class="btn btn-primary" data-remote-action="next-word">Next Word (Space)</button>
+          <button type="button" class="btn btn-primary" data-remote-action="next-verse">Next Line (Enter)</button>
+          <button type="button" class="btn btn-warning" data-remote-action="reset-words">Reset Words (Ctrl+R)</button>
+        </div>
+        <h3>Per-Room Controls</h3>
+        <div class="room-nav" id="roomNav"></div>
+        <div class="room-controls-container" id="roomControlsContainer"></div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="./control.ts"></script>
+</body>
+
+</html>
