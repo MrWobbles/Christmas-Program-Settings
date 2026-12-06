@@ -472,8 +472,10 @@ function updateRoomStatusFromListener(roomStatus: RoomState): void {
   } else if (roomStatus.currentTime === 0 && !roomStatus.isPlaying) {
     borderColor = 'red'; // stopped/reset
   }
+
   const wasExpanded = roomControl.classList.contains('room-control--expanded');
-  roomControl.className = `room-control room-control--${borderColor}${wasExpanded ? ' room-control--expanded' : ''}`;
+  const wasHidden = roomControl.classList.contains('room-control--hidden');
+  roomControl.className = `room-control room-control--${borderColor}${wasExpanded ? ' room-control--expanded' : ''}${wasHidden ? ' room-control--hidden' : ''}`;
   roomControl.setAttribute('data-lyrics-open', String(wasExpanded));
 
   // Update play indicator (hide when stopped)
@@ -557,6 +559,10 @@ function updateRoomStatusFromListener(roomStatus: RoomState): void {
     roomStatus.isPlaying,
     effectiveCurrentTime
   );
+
+  // Re-apply the selected tab visibility after live updates.
+  updateNavActiveState();
+  updateActiveRoomVisibility();
 }
 
 // Poll for room status updates (only on initial connect to load rooms)

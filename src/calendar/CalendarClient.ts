@@ -13,22 +13,46 @@ const CALENDAR_CACHE_KEY = 'calendar_events_cache';
 const CALENDAR_CACHE_TIME_KEY = 'calendar_cache_time';
 const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
 
-// iCloud CalDAV endpoint - use local proxy in dev to avoid CORS
+// iCloud CalDAV endpoint
+// - Dev: Vite proxy at /caldav-proxy
+// - Production: same-origin PHP proxy to avoid browser CORS restrictions
 const isLocalDev = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-const CALDAV_SERVER = isLocalDev ? '/caldav-proxy' : 'https://caldav.icloud.com';
+const CALDAV_SERVER = isLocalDev ? '/caldav-proxy' : './caldav-proxy.php';
 const ICLOUD_CALDAV_HOST = 'https://caldav.icloud.com';
 
 /**
- * Convert iCloud URLs to use local proxy if in dev mode
+ * Convert iCloud URLs to use the configured proxy.
  */
 function toProxyUrl(url: string): string {
-  if (isLocalDev && url.startsWith(ICLOUD_CALDAV_HOST)) {
-    return url.replace(ICLOUD_CALDAV_HOST, CALDAV_SERVER);
+  if (isLocalDev) {
+    if (url.startsWith(ICLOUD_CALDAV_HOST)) {
+      return url.replace(ICLOUD_CALDAV_HOST, CALDAV_SERVER);
+    }
+    if (!url.startsWith('http')) {
+      return CALDAV_SERVER + url;
+    }
+    return url;
   }
-  if (!url.startsWith('http')) {
-    return CALDAV_SERVER + url;
+
+  // Production: route all CalDAV requests through the same-origin PHP proxy.
+  let path = '/';
+
+  if (url.startsWith(ICLOUD_CALDAV_HOST)) {
+    const parsed = new URL(url);
+    path = `${parsed.pathname}${parsed.search}`;
+  } else if (!url.startsWith('http')) {
+    path = url || '/';
+  } else {
+    return url;
   }
-  return url;
+
+  if (!path.startsWith('/')) {
+    path = `/${path}`;
+  }
+
+  return path === '/'
+    ? CALDAV_SERVER
+    : `${CALDAV_SERVER}?path=${encodeURIComponent(path)}`;
 }
 
 export interface CalendarEvent {
@@ -206,7 +230,7 @@ class CalendarClient {
         </d:prop>
       </d:propfind>`;
 
-    const doc = await this.propfind(CALDAV_SERVER, body);
+    const doc = await this.propfind(toProxyUrl('/'), body);
     const href = doc.querySelector('current-user-principal href');
     if (!href?.textContent) {
       throw new Error('Could not discover principal URL');
