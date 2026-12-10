@@ -677,7 +677,11 @@ import {
         return;
       }
 
-      if (action === 'prev-page') {
+      if (action === 'navigate-to' && payload && payload.page) {
+        if (payload.page !== currentFile) {
+          window.location.href = withSyncCode(payload.page);
+        }
+      } else if (action === 'prev-page') {
         if (verseController && verseController.prev()) return;
         goPrevPage();
       } else if (action === 'next-page') {

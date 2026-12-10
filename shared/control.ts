@@ -1347,10 +1347,10 @@ function applySceneCapabilities(caps: SceneCapabilities): void {
       advancedDropdown.style.display = hasAnyAdvanced ? 'block' : 'none';
     }
 
-    section.querySelectorAll<HTMLAnchorElement>('[data-cue-page]').forEach((link) => {
-      const isCurrent = link.getAttribute('data-cue-page') === caps.page;
-      link.classList.toggle('btn-primary', isCurrent);
-      link.classList.toggle('btn-secondary', !isCurrent);
+    section.querySelectorAll<HTMLElement>('[data-cue-page]').forEach((btn) => {
+      const isCurrent = btn.getAttribute('data-cue-page') === caps.page;
+      btn.classList.toggle('btn-primary', isCurrent);
+      btn.classList.toggle('btn-secondary', !isCurrent);
     });
 
     renderActiveSceneScript(caps.page);
@@ -1444,17 +1444,24 @@ function initPlayMode(): void {
       cueList.innerHTML = cues
         .map(
           (cue) => `
-          <a href="${cue.href}" target="onightdivine-stage" data-cue-page="${cue.page}" class="btn btn-secondary" style="justify-content: space-between; text-align: left; padding: 10px 12px;">
+          <button type="button" data-cue-page="${cue.page}" class="btn btn-secondary" style="justify-content: space-between; text-align: left; padding: 10px 12px;">
             <span>${cue.label}</span>
             <span style="opacity: 0.7; font-size: 0.8em;">${cue.tag}</span>
-          </a>`
+          </button>`
         )
         .join('');
 
-      cueList.querySelectorAll<HTMLAnchorElement>('[data-cue-page]').forEach((link, idx) => {
-        link.addEventListener('click', () => {
-          applySceneCapabilities(cues[idx].caps);
-          void saveCurrentSceneCloud(state.currentCode, cues[idx].page, cues[idx].label);
+      const cueChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('christmas-program-remote') : null;
+      cueList.querySelectorAll<HTMLButtonElement>('[data-cue-page]').forEach((btn, idx) => {
+        btn.addEventListener('click', () => {
+          const cue = cues[idx];
+          applySceneCapabilities(cue.caps);
+          void saveCurrentSceneCloud(state.currentCode, cue.page, cue.label);
+          const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+          if (cueChannel) {
+            cueChannel.postMessage({ id, action: 'navigate-to', page: cue.page });
+          }
+          void sendRemoteCommandCloud(state.currentCode, 'navigate-to', { page: cue.page }, id);
         });
       });
     }

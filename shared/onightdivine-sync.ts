@@ -72,6 +72,7 @@ export interface RemotePayload {
   action: string;
   x?: number;
   y?: number;
+  page?: string;
   timestamp: number;
 }
 
@@ -99,7 +100,7 @@ export function subscribeRemoteCommands(syncCode: string, cb: (payload: RemotePa
 export async function sendRemoteCommandCloud(
   syncCode: string,
   action: string,
-  extra?: { x?: number; y?: number },
+  extra?: { x?: number; y?: number; page?: string },
   commandId?: string
 ): Promise<void> {
   const code = normalizeSyncCode(syncCode);
