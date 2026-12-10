@@ -11,6 +11,7 @@ import {
   sendRemoteCommandCloud,
   saveGlowPosCloud,
   saveCurrentSceneCloud,
+  subscribeCurrentScene,
   subscribeAnimalsLayout,
   saveAnimalLayoutCloud,
   generateEasySyncCode,
@@ -451,6 +452,7 @@ function updateAnimalPadUI(): void {
 
 let unsubNarrators: (() => void) | null = null;
 let unsubAnimals: (() => void) | null = null;
+let unsubCurrentScene: (() => void) | null = null;
 
 // Update UI based on connection state
 function updateConnectionUI(): void {
@@ -490,6 +492,10 @@ function updateConnectionUI(): void {
     if (unsubAnimals) {
       unsubAnimals();
       unsubAnimals = null;
+    }
+    if (unsubCurrentScene) {
+      unsubCurrentScene();
+      unsubCurrentScene = null;
     }
     loadSavedCodes();
     renderRoomLinks();
@@ -1356,6 +1362,11 @@ function applySceneCapabilities(caps: SceneCapabilities): void {
       btn.classList.toggle('btn-secondary', !isCurrent);
     });
 
+    const cueSelect = document.getElementById('onightDivineCueSelect') as HTMLSelectElement | null;
+    if (cueSelect && cueSelect.value !== caps.page) {
+      cueSelect.value = caps.page;
+    }
+
     renderActiveSceneScript(caps.page);
   }
 }
@@ -1409,6 +1420,18 @@ function syncONightNarratorsSubscription(): void {
       }
     });
     updateAnimalPadUI();
+  });
+
+  if (unsubCurrentScene) {
+    unsubCurrentScene();
+    unsubCurrentScene = null;
+  }
+  unsubCurrentScene = subscribeCurrentScene(state.currentCode, (sceneState) => {
+    if (!sceneState?.page) return;
+    const matched = onightCueListRef.find((c) => c.page === sceneState.page);
+    if (matched && matched.page !== currentONightPage) {
+      applySceneCapabilities(matched.caps);
+    }
   });
 }
 
@@ -1468,6 +1491,24 @@ function initPlayMode(): void {
           void sendRemoteCommandCloud(state.currentCode, 'navigate-to', { page: cue.page }, id);
         });
       });
+
+      const cueSelect = document.getElementById('onightDivineCueSelect') as HTMLSelectElement | null;
+      if (cueSelect) {
+        cueSelect.innerHTML = cues
+          .map((cue) => `<option value="${cue.page}">${cue.label} (${cue.tag})</option>`)
+          .join('');
+        cueSelect.addEventListener('change', () => {
+          const cue = cues.find((c) => c.page === cueSelect.value);
+          if (!cue) return;
+          applySceneCapabilities(cue.caps);
+          void saveCurrentSceneCloud(state.currentCode, cue.page, cue.label);
+          const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+          if (cueChannel) {
+            cueChannel.postMessage({ id, action: 'navigate-to', page: cue.page });
+          }
+          void sendRemoteCommandCloud(state.currentCode, 'navigate-to', { page: cue.page }, id);
+        });
+      }
     }
 
     // Default to Title Screen buttons until an open stage tab reports its state
