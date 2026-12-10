@@ -283,25 +283,28 @@
     }
 
     function updateCurrentLineUI(shouldScroll = true) {
-      const items = Array.from(containerEl.querySelectorAll('.entry'));
-      if (!items.length) return;
-      currentLineIdx = Math.max(0, Math.min(items.length - 1, currentLineIdx));
-      items.forEach((el, idx) => {
-        const isCurr = idx === currentLineIdx;
-        el.classList.toggle('is-current', isCurr);
-        if (isCurr) {
-          el.setAttribute('aria-current', 'step');
-          if (shouldScroll) {
-            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          }
-        } else {
-          el.removeAttribute('aria-current');
-        }
+      const allItems = Array.from(containerEl.querySelectorAll('.entry'));
+      allItems.forEach((el) => {
+        el.classList.remove('is-current');
+        el.removeAttribute('aria-current');
       });
+
+      const spokenItems = Array.from(containerEl.querySelectorAll('.entry:not(.entry--direction)'));
+      const items = spokenItems.length ? spokenItems : allItems;
+      if (!items.length) return;
+
+      currentLineIdx = Math.max(0, Math.min(items.length - 1, currentLineIdx));
+      const activeEl = items[currentLineIdx];
+      activeEl.classList.add('is-current');
+      activeEl.setAttribute('aria-current', 'step');
+      if (shouldScroll) {
+        activeEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
     }
 
     function stepLine(delta) {
-      const items = containerEl.querySelectorAll('.entry');
+      const spokenItems = containerEl.querySelectorAll('.entry:not(.entry--direction)');
+      const items = spokenItems.length ? spokenItems : containerEl.querySelectorAll('.entry');
       if (!items.length) return;
       currentLineIdx = Math.max(0, Math.min(items.length - 1, currentLineIdx + delta));
       updateCurrentLineUI(true);
