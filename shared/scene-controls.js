@@ -89,10 +89,24 @@ import {
   }
 
   function toggleFade(btn) {
+    const curtain = document.querySelector('.blackout-curtain');
+    if (curtain) {
+      const faded = curtain.classList.toggle('is-active');
+      if (btn) btn.classList.toggle('is-on', faded);
+      return;
+    }
     const stage = document.querySelector('.stage');
     if (!stage) return;
     const faded = stage.classList.toggle('fade-out');
     if (btn) btn.classList.toggle('is-on', faded);
+  }
+
+  function setupBlackoutCurtain() {
+    if (document.querySelector('.blackout-curtain')) return;
+    const curtain = document.createElement('div');
+    curtain.className = 'blackout-curtain';
+    curtain.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(curtain);
   }
 
   function toggleShift(btn) {
@@ -523,7 +537,7 @@ import {
       } else if (e.key.toLowerCase() === 's') {
         const btn = document.querySelector('[data-action="star"]');
         toggleLayer('.js-star-layer', btn);
-      } else if (e.key.toLowerCase() === 'f') {
+      } else if (e.key.toLowerCase() === 'f' || e.key.toLowerCase() === 'b') {
         const btn = document.querySelector('[data-action="fade"]');
         toggleFade(btn);
       }
@@ -665,7 +679,7 @@ import {
         toggleLayer('.js-effect-layer', document.querySelector('[data-action="effect"]'));
       } else if (action === 'toggle-star') {
         toggleLayer('.js-star-layer', document.querySelector('[data-action="star"]'));
-      } else if (action === 'toggle-fade') {
+      } else if (action === 'toggle-fade' || action === 'toggle-blackout') {
         toggleFade(document.querySelector('[data-action="fade"]'));
       } else if (action && action.startsWith('toggle-animal-')) {
         const animalKey = action.slice('toggle-animal-'.length);
@@ -760,6 +774,7 @@ import {
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    setupBlackoutCurtain();
     buildSwitcher();
     setupHud();
     setupScriptPanel();

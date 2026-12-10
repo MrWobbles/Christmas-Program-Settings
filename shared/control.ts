@@ -1286,6 +1286,7 @@ function applySceneCapabilities(caps: SceneCapabilities): void {
   const visibility: Record<string, boolean> = {
     'prev-page': true,
     'next-page': true,
+    'toggle-blackout': true,
     'next-word': Boolean(caps.isSong),
     'next-verse': Boolean(caps.isSong),
     'reset-words': Boolean(caps.isSong),
@@ -1318,7 +1319,7 @@ function applySceneCapabilities(caps: SceneCapabilities): void {
 
     const effectsControls = document.getElementById('sceneEffectsControls');
     if (effectsControls) {
-      const hasAnyEffect = Boolean(caps.hasEffect || caps.hasStar || caps.hasShift || caps.hasFade || caps.hasAnimals);
+      const hasAnyEffect = Boolean(caps.hasEffect || caps.hasStar || caps.hasShift || caps.hasAnimals);
       effectsControls.style.display = hasAnyEffect ? 'flex' : 'none';
     }
 
