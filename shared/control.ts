@@ -1232,6 +1232,8 @@ function updateGlowPadUI(x: number, y: number): void {
 
 const NARRATOR_STORAGE_KEY = 'onightdivine_narrator_names_v1';
 let currentONightPage = 'title.html';
+let currentONightCaps: SceneCapabilities = { page: 'title.html', title: 'Title Screen' };
+let onightCueListRef: Array<{ label: string; href: string; page: string; tag: string; caps: SceneCapabilities }> = [];
 
 function loadNarratorNames(): Record<string, string> {
   try {
@@ -1276,6 +1278,7 @@ function renderActiveSceneScript(page: string): void {
 
 function applySceneCapabilities(caps: SceneCapabilities): void {
   currentONightPage = caps.page;
+  currentONightCaps = caps;
   const heading = document.getElementById('liveStageHeading');
   if (heading) {
     heading.textContent = caps.title
@@ -1439,6 +1442,7 @@ function initPlayMode(): void {
       { label: '7. Final Nativity Tableau', href: '../ONightDivine/scene7.html', page: 'scene7.html', tag: 'Scene 7', caps: { page: 'scene7.html', title: '7. Final Nativity Tableau', hasFade: true, hasHud: true, hasAnimals: true } },
       { label: 'Song 4: Joy to the World', href: '../ONightDivine/song3-joy-to-the-world.html', page: 'song3-joy-to-the-world.html', tag: 'Closing', caps: { page: 'song3-joy-to-the-world.html', title: 'Song 4: Joy to the World', isSong: true, hasAudio: true, hasHud: true } },
     ];
+    onightCueListRef = cues;
 
     if (cueList) {
       cueList.innerHTML = cues
@@ -1483,11 +1487,26 @@ function initPlayMode(): void {
     document.querySelectorAll<HTMLButtonElement>('[data-remote-action]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const action = btn.getAttribute('data-remote-action');
-        if (action) {
-          const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-          remoteChannel.postMessage({ id, action });
-          void sendRemoteCommandCloud(state.currentCode, action, undefined, id);
+        if (!action) return;
+        const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+        // Use idempotent navigate-to for scene-to-scene Prev/Next so it can never double-advance
+        if ((action === 'next-page' || action === 'prev-page') && getActivePlay() === 'ONightDivine' && !currentONightCaps.isSong && onightCueListRef.length) {
+          const curIdx = onightCueListRef.findIndex((c) => c.page === currentONightPage);
+          const delta = action === 'next-page' ? 1 : -1;
+          const targetIdx = curIdx === -1 ? 0 : Math.max(0, Math.min(onightCueListRef.length - 1, curIdx + delta));
+          const targetCue = onightCueListRef[targetIdx];
+          if (targetCue && targetCue.page !== currentONightPage) {
+            applySceneCapabilities(targetCue.caps);
+            void saveCurrentSceneCloud(state.currentCode, targetCue.page, targetCue.label);
+            remoteChannel.postMessage({ id, action: 'navigate-to', page: targetCue.page });
+            void sendRemoteCommandCloud(state.currentCode, 'navigate-to', { page: targetCue.page }, id);
+          }
+          return;
         }
+
+        remoteChannel.postMessage({ id, action });
+        void sendRemoteCommandCloud(state.currentCode, action, undefined, id);
       });
     });
     if (activePlay === 'ONightDivine') {

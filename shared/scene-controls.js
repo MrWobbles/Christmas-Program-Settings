@@ -479,16 +479,22 @@ import {
     };
   }
 
+  let isNavigating = false;
+
   function goNextPage() {
+    if (isNavigating) return;
     const idx = SLIDE_ORDER.indexOf(currentFile);
     if (idx !== -1 && idx < SLIDE_ORDER.length - 1) {
+      isNavigating = true;
       window.location.href = withSyncCode(SLIDE_ORDER[idx + 1]);
     }
   }
 
   function goPrevPage() {
+    if (isNavigating) return;
     const idx = SLIDE_ORDER.indexOf(currentFile);
     if (idx > 0) {
+      isNavigating = true;
       window.location.href = withSyncCode(SLIDE_ORDER[idx - 1]);
     }
   }
@@ -673,12 +679,13 @@ import {
 
       if (action === 'query-scene') {
         broadcastSceneState();
-    void saveCurrentSceneCloud(currentFile, document.title);
+        if (syncCode) void saveCurrentSceneCloud(syncCode, currentFile, document.title);
         return;
       }
 
       if (action === 'navigate-to' && payload && payload.page) {
-        if (payload.page !== currentFile) {
+        if (!isNavigating && payload.page !== currentFile) {
+          isNavigating = true;
           window.location.href = withSyncCode(payload.page);
         }
       } else if (action === 'prev-page') {
