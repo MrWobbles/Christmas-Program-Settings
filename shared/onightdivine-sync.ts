@@ -80,11 +80,17 @@ export function subscribeRemoteCommands(syncCode: string, cb: (payload: RemotePa
   const database = getDb();
   if (!database || !code) return () => {};
   let lastId = '';
+  let isInitial = true;
   const mountTime = Date.now();
   return onValue(ref(database, `onightdivine/${code}/remote`), (snap) => {
     const val = snap.val() as RemotePayload | null;
+    if (isInitial) {
+      isInitial = false;
+      if (val?.id) lastId = val.id;
+      return;
+    }
     if (!val || !val.id || val.id === lastId) return;
-    if (val.timestamp && val.timestamp < mountTime - 5000) return;
+    if (val.timestamp && val.timestamp <= mountTime) return;
     lastId = val.id;
     cb(val);
   });

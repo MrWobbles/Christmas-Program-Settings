@@ -643,7 +643,16 @@ import {
       });
     }
 
-    const processedRemoteIds = new Set();
+    const PROCESSED_IDS_KEY = 'onightdivine_processed_remote_ids';
+    const processedRemoteIds = new Set(
+      (() => {
+        try {
+          return JSON.parse(sessionStorage.getItem(PROCESSED_IDS_KEY) || '[]');
+        } catch {
+          return [];
+        }
+      })()
+    );
 
     function handleAction(action, payload) {
       if (!action) return;
@@ -654,6 +663,11 @@ import {
         if (processedRemoteIds.size > 100) {
           const first = processedRemoteIds.values().next().value;
           processedRemoteIds.delete(first);
+        }
+        try {
+          sessionStorage.setItem(PROCESSED_IDS_KEY, JSON.stringify(Array.from(processedRemoteIds)));
+        } catch {
+          // Ignore storage errors
         }
       }
 
