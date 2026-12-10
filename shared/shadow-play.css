@@ -176,7 +176,7 @@ body.title-screen {
 .layer--effect {
   z-index: 5;
   opacity: 0;
-  transition: opacity 0.8s ease, transform 0.8s ease;
+  transition: opacity 1.2s ease, transform 1.2s ease;
 }
 
 .layer--effect.is-active {
@@ -293,12 +293,12 @@ body.title-screen {
 
 @keyframes angelGlowPulse {
   0% {
-    opacity: 0.86;
-    transform: scale(0.98);
+    filter: brightness(0.9);
+    transform: scale(0.97);
   }
   100% {
-    opacity: 1;
-    transform: scale(1.03);
+    filter: brightness(1.08);
+    transform: scale(1.04);
   }
 }
 
