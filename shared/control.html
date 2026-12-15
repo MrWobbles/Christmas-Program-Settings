@@ -91,16 +91,17 @@
 
     <!-- O Night Divine Admin & Runner Section -->
     <section class="control-section" id="onightDivineAdminSection" style="display: none;">
-      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
+      <div class="onight-top-row">
         <div>
           <h2>O Night Divine — Program Admin &amp; Runner</h2>
           <p class="form-hint">Launch cues in a presentation tab or open the production checklist.</p>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px;">
+            <a href="../ONightDivine/index.html" target="_blank" class="btn btn-secondary" data-onight-link="index.html">Hub &amp; Checklist</a>
+            <a href="../ONightDivine/script.html" target="_blank" class="btn btn-secondary" data-onight-link="script.html">Live Script Page</a>
+            <a href="../ONightDivine/title.html" target="onightdivine-stage" class="btn btn-primary" data-onight-link="title.html">Launch Title Screen</a>
+          </div>
         </div>
-        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-          <a href="../ONightDivine/index.html" target="_blank" class="btn btn-secondary" data-onight-link="index.html">Hub &amp; Checklist</a>
-          <a href="../ONightDivine/script.html" target="_blank" class="btn btn-secondary" data-onight-link="script.html">Live Script Page</a>
-          <a href="../ONightDivine/title.html" target="onightdivine-stage" class="btn btn-primary" data-onight-link="title.html">Launch Title Screen</a>
-        </div>
+        <button type="button" class="btn btn-danger btn-blackout-square" data-remote-action="toggle-blackout">Fade to Black<br><small>(B / F)</small></button>
       </div>
       <select id="onightDivineCueSelect" class="cue-select-mobile" aria-label="Jump to scene or song"></select>
       <div id="onightDivineCueList" class="cue-list-desktop" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-bottom: 16px;"></div>
@@ -111,8 +112,6 @@
           <button type="button" class="btn btn-secondary" data-remote-action="prev-page">◀ Prev Scene / Verse</button>
           <button type="button" class="btn btn-secondary" data-remote-action="next-page">Next Scene / Verse ▶</button>
         </div>
-
-        <button type="button" class="btn btn-danger btn-full-width" data-remote-action="toggle-blackout">Fade to Black (B / F)</button>
 
         <div id="songLyricsControls" class="stage-controls-song" style="display: none;">
           <div class="stage-controls-squares">

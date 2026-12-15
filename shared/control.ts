@@ -461,6 +461,11 @@ function updateConnectionUI(): void {
   const syncBanner = document.getElementById('syncRequiredBanner');
 
   if (state.isConnected) {
+    try {
+      localStorage.setItem('onightdivine_last_sync_code', state.currentCode);
+    } catch {
+      // Ignore storage errors
+    }
     codeSetupSection.style.display = 'none';
     if (syncBanner) syncBanner.style.display = 'none';
     if (activePlay === 'ONightDivine') {
