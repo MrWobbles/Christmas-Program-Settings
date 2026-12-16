@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Christmas Program - Control Panel</title>
 </head>
 
@@ -111,6 +111,19 @@
         <div class="stage-controls-nav">
           <button type="button" class="btn btn-secondary" data-remote-action="prev-page">◀ Prev Scene / Verse</button>
           <button type="button" class="btn btn-secondary" data-remote-action="next-page">Next Scene / Verse ▶</button>
+        </div>
+
+        <div id="screenBlackoutPanel" class="screen-blackout-panel">
+          <div class="screen-blackout-header">
+            <span>Screen Blackout</span>
+            <div class="screen-blackout-bulk">
+              <button type="button" id="blackoutAllBtn" class="btn btn-danger btn-small">Blackout All</button>
+              <button type="button" id="clearBlackoutAllBtn" class="btn btn-secondary btn-small">Show All</button>
+            </div>
+          </div>
+          <div id="connectedScreensList" class="connected-screens-list">
+            <p class="form-hint">No stage screens connected yet. Open a stage screen with this Sync Code (or add <code>&amp;screen=Name</code> to name it).</p>
+          </div>
         </div>
 
         <div id="songLyricsControls" class="stage-controls-song" style="display: none;">

@@ -25,6 +25,14 @@ body {
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
   background-color: #050814;
   color: #f8fafc;
+  touch-action: manipulation;
+}
+
+button,
+a,
+input,
+select {
+  touch-action: manipulation;
 }
 
 /* Title Screen */
@@ -149,6 +157,36 @@ body.title-screen {
 
 .blackout-curtain.is-active {
   opacity: 1;
+}
+
+.blackout-curtain.is-instant {
+  transition: none;
+}
+
+.scene-switcher__screen-info {
+  font-size: 11.5px;
+  color: #94a3b8;
+  padding: 4px 10px 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.scene-switcher__blackout-btn {
+  background: rgba(255, 255, 255, 0.1);
+  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  padding: 2px 7px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.scene-switcher__blackout-btn.is-on {
+  background: #dc2626;
+  border-color: #ef4444;
+  color: #ffffff;
 }
 
 .layer {

@@ -30,6 +30,19 @@ a:focus-visible,
   outline-offset: 2px;
 }
 
+html,
+body {
+  touch-action: manipulation;
+}
+
+button,
+a,
+input,
+select,
+[role="button"] {
+  touch-action: manipulation;
+}
+
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
@@ -1461,4 +1474,106 @@ body {
       font-size: 0.88rem;
     }
   }
+}
+
+.screen-blackout-panel {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.06);
+  border: 1px solid rgba(15, 23, 42, 0.14);
+}
+
+.screen-blackout-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.screen-blackout-bulk {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.connected-screens-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.screen-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  transition: background 0.15s ease, border-color 0.15s ease;
+
+  &--blackout {
+    background: #1e293b;
+    border-color: #ef4444;
+    color: #f8fafc;
+
+    .screen-row__page {
+      color: #cbd5e1;
+    }
+  }
+
+  &--offline {
+    opacity: 0.65;
+  }
+}
+
+.screen-row__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.screen-row__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: #94a3b8;
+
+  &--online {
+    background: #22c55e;
+  }
+}
+
+.screen-row__info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.screen-row__name {
+  font-weight: 600;
+  font-size: 0.9rem;
+  word-break: break-word;
+}
+
+.screen-row__page {
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+.screen-row__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
 }

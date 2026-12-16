@@ -16,7 +16,11 @@ import {
   subscribeGlowPos,
   subscribeAnimalsLayout,
   subscribeRemoteCommands,
-  saveCurrentSceneCloud
+  saveCurrentSceneCloud,
+  registerScreenCloud,
+  subscribeScreens,
+  setScreenBlackoutCloud,
+  subscribeScreenBlackout
 } from './onightdivine-sync.ts';
 
 (function () {
@@ -40,8 +44,99 @@ import {
   const currentFile = window.location.pathname.split('/').pop() || 'index.html';
   const syncCode = getSyncCodeFromUrl();
 
+  // Persistent per-tab / per-device screen identity for targeted blackout
+  const urlParams = new URLSearchParams(window.location.search);
+  const urlScreenParam = (urlParams.get('screen') || '').trim();
+
+  function getOrCreateScreenId() {
+    if (urlScreenParam) {
+      return urlScreenParam.toLowerCase().replace(/[^a-z0-9-_]/g, '-').slice(0, 32) || 'screen-1';
+    }
+    try {
+      let existing = sessionStorage.getItem('onightdivine_screen_id');
+      if (!existing) {
+        existing = `screen-${Math.random().toString(36).slice(2, 6)}`;
+        sessionStorage.setItem('onightdivine_screen_id', existing);
+      }
+      return existing;
+    } catch {
+      return `screen-${Math.random().toString(36).slice(2, 6)}`;
+    }
+  }
+
+  const screenId = getOrCreateScreenId();
+  let screenName = (() => {
+    if (urlScreenParam) return urlScreenParam;
+    try {
+      const saved = sessionStorage.getItem('onightdivine_screen_name');
+      if (saved && saved.trim()) return saved.trim();
+    } catch {
+      // Ignore storage errors
+    }
+    return `Screen ${screenId.slice(-4).toUpperCase()}`;
+  })();
+
+  let isScreenBlackedOut = (() => {
+    try {
+      return sessionStorage.getItem('onightdivine_screen_blackout') === '1';
+    } catch {
+      return false;
+    }
+  })();
+
+  let blackoutOverlay = null;
+  let switcherBlackoutBtn = null;
+  let switcherScreenLabel = null;
+  let broadcastScreenRegisterFn = null;
+
   function withSyncCode(href) {
-    return syncCode ? `${href}?sync-code=${encodeURIComponent(syncCode)}` : href;
+    const qs = new URLSearchParams();
+    if (syncCode) qs.set('sync-code', syncCode);
+    if (urlScreenParam) qs.set('screen', urlScreenParam);
+    const query = qs.toString();
+    return query ? `${href}?${query}` : href;
+  }
+
+  function applyScreenBlackoutUI(blackedOut, instant = false) {
+    isScreenBlackedOut = Boolean(blackedOut);
+    try {
+      sessionStorage.setItem('onightdivine_screen_blackout', isScreenBlackedOut ? '1' : '0');
+    } catch {
+      // Ignore storage errors
+    }
+    if (blackoutOverlay) {
+      if (instant) {
+        blackoutOverlay.classList.add('is-instant');
+        blackoutOverlay.classList.toggle('is-active', isScreenBlackedOut);
+        requestAnimationFrame(() => blackoutOverlay && blackoutOverlay.classList.remove('is-instant'));
+      } else {
+        blackoutOverlay.classList.toggle('is-active', isScreenBlackedOut);
+      }
+    }
+    if (switcherBlackoutBtn) {
+      switcherBlackoutBtn.classList.toggle('is-on', isScreenBlackedOut);
+      switcherBlackoutBtn.textContent = isScreenBlackedOut ? 'Blacked Out (B)' : 'Blackout (B)';
+    }
+  }
+
+  function setScreenBlackout(blackedOut, syncToCloud = true) {
+    applyScreenBlackoutUI(blackedOut, false);
+    if (broadcastScreenRegisterFn) broadcastScreenRegisterFn();
+    if (syncToCloud && syncCode) {
+      void setScreenBlackoutCloud(syncCode, screenId, isScreenBlackedOut);
+    }
+  }
+
+  function setupBlackoutOverlay() {
+    if (document.querySelector('.blackout-curtain')) {
+      blackoutOverlay = document.querySelector('.blackout-curtain');
+    } else {
+      blackoutOverlay = document.createElement('div');
+      blackoutOverlay.className = 'blackout-curtain';
+      blackoutOverlay.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(blackoutOverlay);
+    }
+    applyScreenBlackoutUI(isScreenBlackedOut, true);
   }
 
   function formatTime(seconds) {
@@ -62,6 +157,23 @@ import {
 
     const menu = document.createElement('div');
     menu.className = 'scene-switcher__menu';
+
+    const screenInfo = document.createElement('div');
+    screenInfo.className = 'scene-switcher__screen-info';
+    switcherScreenLabel = document.createElement('span');
+    switcherScreenLabel.textContent = screenName;
+    switcherBlackoutBtn = document.createElement('button');
+    switcherBlackoutBtn.type = 'button';
+    switcherBlackoutBtn.className = 'scene-switcher__blackout-btn';
+    switcherBlackoutBtn.textContent = isScreenBlackedOut ? 'Blacked Out (B)' : 'Blackout (B)';
+    switcherBlackoutBtn.classList.toggle('is-on', isScreenBlackedOut);
+    switcherBlackoutBtn.addEventListener('click', () => {
+      setScreenBlackout(!isScreenBlackedOut, true);
+    });
+    screenInfo.appendChild(switcherScreenLabel);
+    screenInfo.appendChild(switcherBlackoutBtn);
+    menu.appendChild(screenInfo);
+    menu.appendChild(document.createElement('hr'));
 
     PAGES.forEach((page, idx) => {
       if (idx === 1 || idx === 2) {
@@ -89,24 +201,8 @@ import {
   }
 
   function toggleFade(btn) {
-    const curtain = document.querySelector('.blackout-curtain');
-    if (curtain) {
-      const faded = curtain.classList.toggle('is-active');
-      if (btn) btn.classList.toggle('is-on', faded);
-      return;
-    }
-    const stage = document.querySelector('.stage');
-    if (!stage) return;
-    const faded = stage.classList.toggle('fade-out');
-    if (btn) btn.classList.toggle('is-on', faded);
-  }
-
-  function setupBlackoutCurtain() {
-    if (document.querySelector('.blackout-curtain')) return;
-    const curtain = document.createElement('div');
-    curtain.className = 'blackout-curtain';
-    curtain.setAttribute('aria-hidden', 'true');
-    document.body.appendChild(curtain);
+    setScreenBlackout(!isScreenBlackedOut, true);
+    if (btn) btn.classList.toggle('is-on', isScreenBlackedOut);
   }
 
   function toggleShift(btn) {
@@ -544,6 +640,7 @@ import {
         const btn = document.querySelector('[data-action="star"]');
         toggleLayer('.js-star-layer', btn);
       } else if (e.key.toLowerCase() === 'f' || e.key.toLowerCase() === 'b') {
+        e.preventDefault();
         const btn = document.querySelector('[data-action="fade"]');
         toggleFade(btn);
       }
@@ -630,6 +727,18 @@ import {
       }
     }
 
+    function broadcastScreenRegister() {
+      channel.postMessage({
+        type: 'screen-register',
+        screenId,
+        screenName,
+        page: currentFile,
+        title: document.title,
+        blackedOut: isScreenBlackedOut,
+      });
+    }
+    broadcastScreenRegisterFn = broadcastScreenRegister;
+
     function broadcastSceneState() {
       const glowPos = getGlowPos();
       channel.postMessage({
@@ -647,6 +756,7 @@ import {
         glowX: glowPos.x,
         glowY: glowPos.y,
       });
+      broadcastScreenRegister();
     }
 
     const PROCESSED_IDS_KEY = 'onightdivine_processed_remote_ids';
@@ -683,6 +793,33 @@ import {
         return;
       }
 
+      if (action === 'query-screens') {
+        broadcastScreenRegister();
+        return;
+      }
+
+      if (action === 'set-blackout' && payload) {
+        if (payload.targetScreenId === 'all' || payload.targetScreenId === screenId) {
+          applyScreenBlackoutUI(Boolean(payload.blackedOut), false);
+          broadcastScreenRegister();
+        }
+        return;
+      }
+
+      if (action === 'rename-screen' && payload) {
+        if (payload.targetScreenId === screenId && typeof payload.screenName === 'string' && payload.screenName.trim()) {
+          screenName = payload.screenName.trim();
+          try {
+            sessionStorage.setItem('onightdivine_screen_name', screenName);
+          } catch {
+            // Ignore storage errors
+          }
+          if (switcherScreenLabel) switcherScreenLabel.textContent = screenName;
+          broadcastScreenRegister();
+        }
+        return;
+      }
+
       if (action === 'navigate-to' && payload && payload.page) {
         if (!isNavigating && payload.page !== currentFile) {
           isNavigating = true;
@@ -705,7 +842,9 @@ import {
       } else if (action === 'toggle-star') {
         toggleLayer('.js-star-layer', document.querySelector('[data-action="star"]'));
       } else if (action === 'toggle-fade' || action === 'toggle-blackout') {
-        toggleFade(document.querySelector('[data-action="fade"]'));
+        if (!payload?.targetScreenId || payload.targetScreenId === 'all' || payload.targetScreenId === screenId) {
+          toggleFade(document.querySelector('[data-action="fade"]'));
+        }
       } else if (action && action.startsWith('toggle-animal-')) {
         const animalKey = action.slice('toggle-animal-'.length);
         toggleLayer(`.js-animal-${animalKey}`);
@@ -792,6 +931,33 @@ import {
         handleAction(payload.action, payload);
       });
 
+      void registerScreenCloud(syncCode, {
+        id: screenId,
+        name: screenName,
+        page: currentFile,
+        title: document.title,
+        online: true,
+        lastSeen: Date.now(),
+      });
+
+      subscribeScreenBlackout(syncCode, screenId, (blackedOut) => {
+        applyScreenBlackoutUI(blackedOut, false);
+        broadcastScreenRegister();
+      });
+
+      subscribeScreens(syncCode, (screens) => {
+        const mine = screens && screens[screenId];
+        if (mine && mine.name && mine.name.trim() && mine.name.trim() !== screenName) {
+          screenName = mine.name.trim();
+          try {
+            sessionStorage.setItem('onightdivine_screen_name', screenName);
+          } catch {
+            // Ignore storage errors
+          }
+          if (switcherScreenLabel) switcherScreenLabel.textContent = screenName;
+        }
+      });
+
       void saveCurrentSceneCloud(syncCode, currentFile, document.title);
     }
 
@@ -799,7 +965,7 @@ import {
   }
 
   document.addEventListener('DOMContentLoaded', () => {
-    setupBlackoutCurtain();
+    setupBlackoutOverlay();
     buildSwitcher();
     setupHud();
     setupScriptPanel();

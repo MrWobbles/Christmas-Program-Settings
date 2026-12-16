@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Live Script — O Night Divine</title>
   <style>
     *, *::before, *::after {
@@ -42,13 +42,16 @@
       --focus-ring: #1d4ed8;
     }
 
+    html, body, button, a, input, select {
+      touch-action: manipulation;
+    }
+
     body {
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
       background-color: var(--bg);
       color: var(--text);
       line-height: 1.65;
       min-height: 100vh;
-      touch-action: manipulation;
     }
 
     :focus-visible {

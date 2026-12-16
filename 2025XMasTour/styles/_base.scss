@@ -4,6 +4,18 @@
   box-sizing: border-box;
 }
 
+html,
+body {
+  touch-action: manipulation;
+}
+
+button,
+a,
+input,
+select {
+  touch-action: manipulation;
+}
+
 body {
   width: 100vw;
   height: 100vh;

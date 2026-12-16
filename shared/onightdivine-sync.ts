@@ -1,5 +1,5 @@
 import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
-import { getDatabase, ref, onValue, set, type Database } from 'firebase/database';
+import { getDatabase, ref, onValue, set, update, remove, onDisconnect, type Database } from 'firebase/database';
 import { firebaseConfig, isFirebaseConfigured } from './config/firebase';
 
 let app: FirebaseApp | null = null;
@@ -196,4 +196,127 @@ export async function saveAnimalLayoutCloud(
   const database = getDb();
   if (!database || !code) return;
   await set(ref(database, `onightdivine/${code}/animals/${animal}`), layout);
+}
+
+export interface ScreenInfo {
+  id: string;
+  name: string;
+  page: string;
+  title?: string;
+  online: boolean;
+  lastSeen: number;
+}
+
+function sanitizeScreenKey(screenId: string): string {
+  return screenId.replace(/[.#$\[\]/]/g, '_');
+}
+
+export async function registerScreenCloud(syncCode: string, screen: ScreenInfo): Promise<void> {
+  const code = normalizeSyncCode(syncCode);
+  const database = getDb();
+  if (!database || !code || !screen.id) return;
+  const safeId = sanitizeScreenKey(screen.id);
+  const screenRef = ref(database, `onightdivine/${code}/screens/${safeId}`);
+  await update(screenRef, {
+    id: safeId,
+    name: screen.name,
+    page: screen.page,
+    title: screen.title || screen.page,
+    online: true,
+    lastSeen: Date.now(),
+  });
+  try {
+    await onDisconnect(screenRef).update({
+      online: false,
+      lastSeen: Date.now(),
+    });
+  } catch {
+    // Ignore onDisconnect errors when offline
+  }
+}
+
+export async function renameScreenCloud(syncCode: string, screenId: string, name: string): Promise<void> {
+  const code = normalizeSyncCode(syncCode);
+  const database = getDb();
+  if (!database || !code || !screenId) return;
+  const safeId = sanitizeScreenKey(screenId);
+  await update(ref(database, `onightdivine/${code}/screens/${safeId}`), {
+    name: name.trim() || safeId,
+  });
+}
+
+export async function removeScreenCloud(syncCode: string, screenId: string): Promise<void> {
+  const code = normalizeSyncCode(syncCode);
+  const database = getDb();
+  if (!database || !code || !screenId) return;
+  const safeId = sanitizeScreenKey(screenId);
+  await Promise.all([
+    remove(ref(database, `onightdivine/${code}/screens/${safeId}`)),
+    remove(ref(database, `onightdivine/${code}/blackout/${safeId}`)),
+  ]);
+}
+
+export function subscribeScreens(
+  syncCode: string,
+  cb: (screens: Record<string, ScreenInfo>) => void
+): () => void {
+  const code = normalizeSyncCode(syncCode);
+  const database = getDb();
+  if (!database || !code) return () => {};
+  return onValue(ref(database, `onightdivine/${code}/screens`), (snap) => {
+    cb((snap.val() as Record<string, ScreenInfo>) || {});
+  });
+}
+
+export async function setScreenBlackoutCloud(
+  syncCode: string,
+  screenId: string,
+  blackedOut: boolean
+): Promise<void> {
+  const code = normalizeSyncCode(syncCode);
+  const database = getDb();
+  if (!database || !code || !screenId) return;
+  const safeId = sanitizeScreenKey(screenId);
+  await set(ref(database, `onightdivine/${code}/blackout/${safeId}`), Boolean(blackedOut));
+}
+
+export async function setAllScreensBlackoutCloud(
+  syncCode: string,
+  screenIds: string[],
+  blackedOut: boolean
+): Promise<void> {
+  const code = normalizeSyncCode(syncCode);
+  const database = getDb();
+  if (!database || !code || !screenIds.length) return;
+  const updates: Record<string, boolean> = {};
+  screenIds.forEach((id) => {
+    updates[sanitizeScreenKey(id)] = Boolean(blackedOut);
+  });
+  await update(ref(database, `onightdivine/${code}/blackout`), updates);
+}
+
+export function subscribeBlackoutMap(
+  syncCode: string,
+  cb: (blackoutMap: Record<string, boolean>) => void
+): () => void {
+  const code = normalizeSyncCode(syncCode);
+  const database = getDb();
+  if (!database || !code) return () => {};
+  return onValue(ref(database, `onightdivine/${code}/blackout`), (snap) => {
+    cb((snap.val() as Record<string, boolean>) || {});
+  });
+}
+
+export function subscribeScreenBlackout(
+  syncCode: string,
+  screenId: string,
+  cb: (blackedOut: boolean) => void
+): () => void {
+  const code = normalizeSyncCode(syncCode);
+  const database = getDb();
+  if (!database || !code || !screenId) return () => {};
+  const safeId = sanitizeScreenKey(screenId);
+  return onValue(ref(database, `onightdivine/${code}/blackout/${safeId}`), (snap) => {
+    cb(Boolean(snap.val()));
+  });
 }
