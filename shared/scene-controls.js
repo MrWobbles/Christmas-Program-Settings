@@ -20,12 +20,15 @@ import {
   registerScreenCloud,
   subscribeScreens,
   setScreenBlackoutCloud,
-  subscribeScreenBlackout
+  subscribeScreenBlackout,
+  saveIntroIndexCloud,
+  subscribeIntroIndex
 } from './onightdivine-sync.ts';
 
 (function () {
   const PAGES = [
     { href: 'index.html', label: 'Program Hub & Checklist' },
+    { href: 'intro.html', label: 'Intro Screen' },
     { href: 'title.html', label: 'Title Screen' },
     { href: 'song1-amazing-grace.html', label: 'Song 1: Amazing Grace (Prelude)' },
     { href: 'scene1.html', label: '1. The Annunciation (Mary’s House)' },
@@ -47,6 +50,7 @@ import {
   // Persistent per-tab / per-device screen identity for targeted blackout
   const urlParams = new URLSearchParams(window.location.search);
   const urlScreenParam = (urlParams.get('screen') || '').trim();
+  const isPreview = urlParams.get('preview') === '1';
 
   function getOrCreateScreenId() {
     if (urlScreenParam) {
@@ -98,6 +102,7 @@ import {
   }
 
   function applyScreenBlackoutUI(blackedOut, instant = false) {
+    if (isPreview) return;
     isScreenBlackedOut = Boolean(blackedOut);
     try {
       sessionStorage.setItem('onightdivine_screen_blackout', isScreenBlackedOut ? '1' : '0');
@@ -128,6 +133,7 @@ import {
   }
 
   function setupBlackoutOverlay() {
+    if (isPreview) return;
     if (document.querySelector('.blackout-curtain')) {
       blackoutOverlay = document.querySelector('.blackout-curtain');
     } else {
@@ -575,10 +581,56 @@ import {
     };
   }
 
+  // Intro Screen 3-box highlight controller
+  let introController = null;
+  function setupIntroBoxes() {
+    const boxes = Array.from(document.querySelectorAll('.intro-box'));
+    if (!boxes.length) return;
+    let currentIdx = 0;
+
+    function setActive(index, sync = true) {
+      currentIdx = Math.max(0, Math.min(boxes.length - 1, Number(index) || 0));
+      boxes.forEach((box, idx) => {
+        box.classList.toggle('is-active', idx === currentIdx);
+      });
+      if (sync && !isPreview && syncCode) {
+        void saveIntroIndexCloud(syncCode, currentIdx);
+      }
+    }
+
+    boxes.forEach((box, idx) => {
+      box.addEventListener('click', () => {
+        if (!isPreview) setActive(idx, true);
+      });
+    });
+
+    setActive(0, false);
+
+    introController = {
+      next() {
+        if (currentIdx < boxes.length - 1) {
+          setActive(currentIdx + 1, true);
+          return true;
+        }
+        return false;
+      },
+      prev() {
+        if (currentIdx > 0) {
+          setActive(currentIdx - 1, true);
+          return true;
+        }
+        return false;
+      },
+      setIndex(idx) {
+        setActive(idx, false);
+      },
+    };
+  }
+
   let isNavigating = false;
 
   function goNextPage() {
-    if (isNavigating) return;
+    if (isPreview || isNavigating) return;
     const idx = SLIDE_ORDER.indexOf(currentFile);
     if (idx !== -1 && idx < SLIDE_ORDER.length - 1) {
       isNavigating = true;
@@ -587,7 +639,7 @@ import {
   }
 
   function goPrevPage() {
-    if (isNavigating) return;
+    if (isPreview || isNavigating) return;
     const idx = SLIDE_ORDER.indexOf(currentFile);
     if (idx > 0) {
       isNavigating = true;
@@ -596,6 +648,7 @@ import {
   }
 
   function setupKeyboard() {
+    if (isPreview) return;
     document.addEventListener('keydown', (e) => {
       if (e.repeat) return;
       if (e.ctrlKey && e.key.toLowerCase() === 'r' && verseController) {
@@ -606,9 +659,11 @@ import {
       if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
 
       if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+        if (introController && introController.next()) return;
         if (verseController && verseController.next()) return;
         goNextPage();
       } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        if (introController && introController.prev()) return;
         if (verseController && verseController.prev()) return;
         goPrevPage();
       } else if (e.key.toLowerCase() === 'i') {
@@ -728,6 +783,7 @@ import {
     }
 
     function broadcastScreenRegister() {
+      if (isPreview) return;
       channel.postMessage({
         type: 'screen-register',
         screenId,
@@ -740,12 +796,14 @@ import {
     broadcastScreenRegisterFn = broadcastScreenRegister;
 
     function broadcastSceneState() {
+      if (isPreview) return;
       const glowPos = getGlowPos();
       channel.postMessage({
         type: 'scene-state',
         page: currentFile,
         title: document.title,
         isSong: Boolean(document.querySelector('.verse-slide')),
+        hasIntroBoxes: Boolean(document.querySelector('.intro-box')),
         hasAudio: Boolean(document.querySelector('audio')),
         hasEffect: Boolean(effectLayer),
         hasStar: Boolean(document.querySelector('.js-star-layer')),
@@ -821,14 +879,16 @@ import {
       }
 
       if (action === 'navigate-to' && payload && payload.page) {
-        if (!isNavigating && payload.page !== currentFile) {
+        if (!isPreview && !isNavigating && payload.page !== currentFile) {
           isNavigating = true;
           window.location.href = withSyncCode(payload.page);
         }
       } else if (action === 'prev-page') {
+        if (introController && introController.prev()) return;
         if (verseController && verseController.prev()) return;
         goPrevPage();
       } else if (action === 'next-page') {
+        if (introController && introController.next()) return;
         if (verseController && verseController.next()) return;
         goNextPage();
       } else if (action === 'next-word' && verseController) {
@@ -931,44 +991,56 @@ import {
         handleAction(payload.action, payload);
       });
 
-      void registerScreenCloud(syncCode, {
-        id: screenId,
-        name: screenName,
-        page: currentFile,
-        title: document.title,
-        online: true,
-        lastSeen: Date.now(),
-      });
+      if (introController) {
+        subscribeIntroIndex(syncCode, (idx) => {
+          introController.setIndex(idx);
+        });
+      }
 
-      subscribeScreenBlackout(syncCode, screenId, (blackedOut) => {
-        applyScreenBlackoutUI(blackedOut, false);
-        broadcastScreenRegister();
-      });
+      if (!isPreview) {
+        void registerScreenCloud(syncCode, {
+          id: screenId,
+          name: screenName,
+          page: currentFile,
+          title: document.title,
+          online: true,
+          lastSeen: Date.now(),
+        });
 
-      subscribeScreens(syncCode, (screens) => {
-        const mine = screens && screens[screenId];
-        if (mine && mine.name && mine.name.trim() && mine.name.trim() !== screenName) {
-          screenName = mine.name.trim();
-          try {
-            sessionStorage.setItem('onightdivine_screen_name', screenName);
-          } catch {
-            // Ignore storage errors
+        subscribeScreenBlackout(syncCode, screenId, (blackedOut) => {
+          applyScreenBlackoutUI(blackedOut, false);
+          broadcastScreenRegister();
+        });
+
+        subscribeScreens(syncCode, (screens) => {
+          const mine = screens && screens[screenId];
+          if (mine && mine.name && mine.name.trim() && mine.name.trim() !== screenName) {
+            screenName = mine.name.trim();
+            try {
+              sessionStorage.setItem('onightdivine_screen_name', screenName);
+            } catch {
+              // Ignore storage errors
+            }
+            if (switcherScreenLabel) switcherScreenLabel.textContent = screenName;
           }
-          if (switcherScreenLabel) switcherScreenLabel.textContent = screenName;
-        }
-      });
+        });
 
-      void saveCurrentSceneCloud(syncCode, currentFile, document.title);
+        void saveCurrentSceneCloud(syncCode, currentFile, document.title);
+      }
     }
 
     broadcastSceneState();
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    if (isPreview) {
+      document.body.classList.add('is-preview');
+    }
     setupBlackoutOverlay();
     buildSwitcher();
     setupHud();
     setupScriptPanel();
+    setupIntroBoxes();
     setupVerses();
     setupKeyboard();
     setupRemoteChannel();

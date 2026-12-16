@@ -186,7 +186,8 @@
         <p class="subtitle">Title screen, 7 projection/shadow scenes, and production checklist</p>
       </div>
       <div class="header-actions">
-        <a class="btn btn--primary" href="./title.html">Launch Title Screen</a>
+        <a class="btn btn--primary" href="./intro.html">Launch Intro Screen</a>
+        <a class="btn" href="./title.html">Title Screen</a>
         <a class="btn" href="./script.html">Live Script Reader</a>
         <a class="btn" href="./scene1.html">Start Scene 1</a>
         <button type="button" class="btn" id="resetBtn">Reset Checklist</button>
@@ -222,6 +223,20 @@
     const syncCode = getSyncCodeFromUrl();
 
     const SCENES = [
+      {
+        id: 'intro',
+        title: 'Intro Screen',
+        href: './intro.html',
+        btnLabel: 'Open Intro Screen',
+        items: [
+          {
+            id: 'intro-boxes',
+            tag: 'Intro',
+            text: 'Three highlightable boxes: The First Christmas Night, In the Stable So Still, The Shepherds Drew Near',
+            file: 'ONightDivine/intro.html'
+          }
+        ]
+      },
       {
         id: 'title',
         title: 'Title Screen',

@@ -467,9 +467,33 @@ let remoteBroadcastChannel: BroadcastChannel | null = null;
 const connectedScreens: Record<string, ScreenInfo> = {};
 const screenBlackoutMap: Record<string, boolean> = {};
 
+function updatePreviewBlackoutBadge(): void {
+  const badge = document.getElementById('livePreviewBlackoutBadge');
+  if (!badge) return;
+  const anyBlackedOut = Object.values(screenBlackoutMap).some(Boolean);
+  badge.style.display = anyBlackedOut ? 'inline-block' : 'none';
+}
+
+function updateLiveScreenPreview(page: string): void {
+  const iframe = document.getElementById('liveScreenPreviewFrame') as HTMLIFrameElement | null;
+  if (!iframe || !page) return;
+  const qs = new URLSearchParams();
+  qs.set('preview', '1');
+  if (state.currentCode) {
+    qs.set('sync-code', state.currentCode);
+  }
+  const nextSrc = `../ONightDivine/${page}?${qs.toString()}`;
+  if (iframe.getAttribute('data-preview-src') !== nextSrc) {
+    iframe.setAttribute('data-preview-src', nextSrc);
+    iframe.src = nextSrc;
+  }
+  updatePreviewBlackoutBadge();
+}
+
 function renderConnectedScreens(): void {
   const listEl = document.getElementById('connectedScreensList');
   if (!listEl) return;
+  updatePreviewBlackoutBadge();
 
   const screens = Object.values(connectedScreens).sort((a, b) => {
     if (a.online !== b.online) return a.online ? -1 : 1;
@@ -579,6 +603,7 @@ function updateConnectionUI(): void {
     disconnectSection.style.display = 'block';
     updateONightLinksWithCode();
     syncONightNarratorsSubscription();
+    updateLiveScreenPreview(currentONightPage);
     renderRoomLinks();
   } else {
     codeSetupSection.style.display = 'block';
@@ -640,7 +665,8 @@ function renderRoomLinks(): void {
   const linkEntries: Array<[string, string]> =
     activePlay === 'ONightDivine'
       ? [
-          ['Title / Stage Screen', 'ONightDivine/title.html'],
+          ['Stage Screen (Starts at Intro)', 'ONightDivine/intro.html'],
+          ['Title Screen', 'ONightDivine/title.html'],
           ['Live Script Reader', 'ONightDivine/script.html'],
           ['Hub & Checklist', 'ONightDivine/index.html'],
         ]
@@ -1332,6 +1358,7 @@ interface SceneCapabilities {
   hasFade?: boolean;
   hasHud?: boolean;
   hasAnimals?: boolean;
+  hasIntroBoxes?: boolean;
   glowX?: number;
   glowY?: number;
 }
@@ -1351,8 +1378,8 @@ function updateGlowPadUI(x: number, y: number): void {
 }
 
 const NARRATOR_STORAGE_KEY = 'onightdivine_narrator_names_v1';
-let currentONightPage = 'title.html';
-let currentONightCaps: SceneCapabilities = { page: 'title.html', title: 'Title Screen' };
+let currentONightPage = 'intro.html';
+let currentONightCaps: SceneCapabilities = { page: 'intro.html', title: 'Intro Screen', hasIntroBoxes: true };
 let onightCueListRef: Array<{ label: string; href: string; page: string; tag: string; caps: SceneCapabilities }> = [];
 
 function loadNarratorNames(): Record<string, string> {
@@ -1399,6 +1426,7 @@ function renderActiveSceneScript(page: string): void {
 function applySceneCapabilities(caps: SceneCapabilities): void {
   currentONightPage = caps.page;
   currentONightCaps = caps;
+  updateLiveScreenPreview(caps.page);
   const heading = document.getElementById('liveStageHeading');
   if (heading) {
     heading.textContent = caps.title
@@ -1596,6 +1624,7 @@ function initPlayMode(): void {
     if (subtitle) subtitle.textContent = 'O Night Divine — Shadow Play Admin & Runner';
 
     const cues: Array<{ label: string; href: string; page: string; tag: string; caps: SceneCapabilities }> = [
+      { label: 'Intro Screen', href: '../ONightDivine/intro.html', page: 'intro.html', tag: 'Intro', caps: { page: 'intro.html', title: 'Intro Screen', hasIntroBoxes: true } },
       { label: 'Title Screen', href: '../ONightDivine/title.html', page: 'title.html', tag: 'Title', caps: { page: 'title.html', title: 'Title Screen' } },
       { label: 'Song 1: Amazing Grace', href: '../ONightDivine/song1-amazing-grace.html', page: 'song1-amazing-grace.html', tag: 'Prelude', caps: { page: 'song1-amazing-grace.html', title: 'Song 1: Amazing Grace', isSong: true, hasAudio: true, hasHud: true } },
       { label: '1. The Annunciation (Mary’s House)', href: '../ONightDivine/scene1.html', page: 'scene1.html', tag: 'Scene 1', caps: { page: 'scene1.html', title: '1. The Annunciation', hasEffect: true, hasHud: true } },
@@ -1691,7 +1720,13 @@ function initPlayMode(): void {
         const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
         // Use idempotent navigate-to for scene-to-scene Prev/Next so it can never double-advance
-        if ((action === 'next-page' || action === 'prev-page') && getActivePlay() === 'ONightDivine' && !currentONightCaps.isSong && onightCueListRef.length) {
+        if (
+          (action === 'next-page' || action === 'prev-page') &&
+          getActivePlay() === 'ONightDivine' &&
+          !currentONightCaps.isSong &&
+          !currentONightCaps.hasIntroBoxes &&
+          onightCueListRef.length
+        ) {
           const curIdx = onightCueListRef.findIndex((c) => c.page === currentONightPage);
           const delta = action === 'next-page' ? 1 : -1;
           const targetIdx = curIdx === -1 ? 0 : Math.max(0, Math.min(onightCueListRef.length - 1, curIdx + delta));

@@ -320,3 +320,25 @@ export function subscribeScreenBlackout(
     cb(Boolean(snap.val()));
   });
 }
+
+export async function saveIntroIndexCloud(syncCode: string, index: number): Promise<void> {
+  const code = normalizeSyncCode(syncCode);
+  const database = getDb();
+  if (!database || !code) return;
+  await set(ref(database, `onightdivine/${code}/introIndex`), index);
+}
+
+export function subscribeIntroIndex(
+  syncCode: string,
+  cb: (index: number) => void
+): () => void {
+  const code = normalizeSyncCode(syncCode);
+  const database = getDb();
+  if (!database || !code) return () => {};
+  return onValue(ref(database, `onightdivine/${code}/introIndex`), (snap) => {
+    const val = snap.val();
+    if (typeof val === 'number' && Number.isFinite(val)) {
+      cb(val);
+    }
+  });
+}
