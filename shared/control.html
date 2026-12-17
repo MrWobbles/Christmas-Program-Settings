@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Christmas Program - Control Panel</title>
 </head>
 
@@ -98,29 +98,47 @@
           <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px;">
             <a href="../ONightDivine/index.html" target="_blank" class="btn btn-secondary" data-onight-link="index.html">Hub &amp; Checklist</a>
             <a href="../ONightDivine/script.html" target="_blank" class="btn btn-secondary" data-onight-link="script.html">Live Script Page</a>
-            <a href="../ONightDivine/intro.html" target="onightdivine-stage" class="btn btn-primary" data-onight-link="intro.html">Launch Opening Slide</a>
+            <a href="../ONightDivine/intro.html" target="onightdivine-stage" class="btn btn-primary" data-onight-link="intro.html">Launch Stage Screen</a>
           </div>
         </div>
         <button type="button" id="onightBlackoutBtn" class="btn btn-danger btn-blackout-square" data-remote-action="toggle-blackout">Fade to Black<br><small>(B / F)</small></button>
       </div>
       <select id="onightDivineCueSelect" class="cue-select-mobile" aria-label="Jump to scene or song"></select>
       <div id="onightDivineCueList" class="cue-list-desktop" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-bottom: 16px;"></div>
-      <div class="stage-preview-card">
-        <div class="stage-preview-header">
-          <span>Live Screen Preview <small>(never fades to black)</small></span>
-          <span id="stagePreviewLabel" class="stage-preview-label">Opening: First Christmas Night</span>
-        </div>
-        <div id="stagePreviewBox" class="stage-preview-box">
-          <iframe id="stagePreviewFrame" title="Live Stage Preview" loading="lazy"></iframe>
-        </div>
-      </div>
-
       <div class="stage-controls-panel">
         <h3 id="liveStageHeading" class="stage-controls-heading">Live Stage Controls</h3>
+
+        <div id="liveScreenPreviewBox" class="live-preview-box">
+          <div class="live-preview-header">
+            <span>Active Screen Preview <small>(unaffected by Fade to Black)</small></span>
+            <span id="livePreviewBlackoutBadge" class="live-preview-badge" style="display: none;">Screen Blacked Out</span>
+          </div>
+          <div class="live-preview-viewport">
+            <iframe
+              id="liveScreenPreviewFrame"
+              class="live-preview-iframe"
+              title="Live preview of active stage screen"
+              src="about:blank"
+            ></iframe>
+          </div>
+        </div>
 
         <div class="stage-controls-nav">
           <button type="button" class="btn btn-secondary" data-remote-action="prev-page">◀ Prev Scene / Verse</button>
           <button type="button" class="btn btn-secondary" data-remote-action="next-page">Next Scene / Verse ▶</button>
+        </div>
+
+        <div id="screenBlackoutPanel" class="screen-blackout-panel">
+          <div class="screen-blackout-header">
+            <span>Screen Blackout</span>
+            <div class="screen-blackout-bulk">
+              <button type="button" id="blackoutAllBtn" class="btn btn-danger btn-small">Blackout All</button>
+              <button type="button" id="clearBlackoutAllBtn" class="btn btn-secondary btn-small">Show All</button>
+            </div>
+          </div>
+          <div id="connectedScreensList" class="connected-screens-list">
+            <p class="form-hint">No stage screens connected yet. Open a stage screen with this Sync Code (or add <code>&amp;screen=Name</code> to name it).</p>
+          </div>
         </div>
 
         <div id="songLyricsControls" class="stage-controls-song" style="display: none;">

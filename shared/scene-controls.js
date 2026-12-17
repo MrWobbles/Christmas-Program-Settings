@@ -17,14 +17,19 @@ import {
   subscribeAnimalsLayout,
   subscribeRemoteCommands,
   saveCurrentSceneCloud,
-  subscribeBlackout,
-  saveBlackoutCloud
+  subscribeGlobalBlackout,
+  registerScreenCloud,
+  subscribeScreens,
+  setScreenBlackoutCloud,
+  subscribeScreenBlackout,
+  saveIntroIndexCloud,
+  subscribeIntroIndex
 } from './onightdivine-sync.ts';
 
 (function () {
   const PAGES = [
     { href: 'index.html', label: 'Program Hub & Checklist' },
-    { href: 'intro.html', label: 'Opening: The First Christmas Night' },
+    { href: 'intro.html', label: 'Intro Screen' },
     { href: 'title.html', label: 'Title Screen' },
     { href: 'song1-amazing-grace.html', label: 'Song 1: Amazing Grace (Prelude)' },
     { href: 'scene1.html', label: '1. The Annunciation (Mary’s House)' },
@@ -42,17 +47,107 @@ import {
   const SLIDE_ORDER = PAGES.slice(1).map((p) => p.href);
   const currentFile = window.location.pathname.split('/').pop() || 'index.html';
   const syncCode = getSyncCodeFromUrl();
-  const isPreview = new URLSearchParams(window.location.search).get('preview') === '1';
-  const BLACKOUT_STORAGE_KEY = 'onightdivine_blackout_v1';
   const remoteChannelInstance = typeof BroadcastChannel !== 'undefined'
     ? new BroadcastChannel('christmas-program-remote')
     : null;
 
+  // Persistent per-tab / per-device screen identity for targeted blackout
+  const urlParams = new URLSearchParams(window.location.search);
+  const urlScreenParam = (urlParams.get('screen') || '').trim();
+  const isPreview = urlParams.get('preview') === '1';
+
+  function getOrCreateScreenId() {
+    if (urlScreenParam) {
+      return urlScreenParam.toLowerCase().replace(/[^a-z0-9-_]/g, '-').slice(0, 32) || 'screen-1';
+    }
+    try {
+      let existing = sessionStorage.getItem('onightdivine_screen_id');
+      if (!existing) {
+        existing = `screen-${Math.random().toString(36).slice(2, 6)}`;
+        sessionStorage.setItem('onightdivine_screen_id', existing);
+      }
+      return existing;
+    } catch {
+      return `screen-${Math.random().toString(36).slice(2, 6)}`;
+    }
+  }
+
+  const screenId = getOrCreateScreenId();
+  let screenName = (() => {
+    if (urlScreenParam) return urlScreenParam;
+    try {
+      const saved = sessionStorage.getItem('onightdivine_screen_name');
+      if (saved && saved.trim()) return saved.trim();
+    } catch {
+      // Ignore storage errors
+    }
+    return `Screen ${screenId.slice(-4).toUpperCase()}`;
+  })();
+
+  let isScreenBlackedOut = (() => {
+    try {
+      return sessionStorage.getItem('onightdivine_screen_blackout') === '1';
+    } catch {
+      return false;
+    }
+  })();
+
+  let blackoutOverlay = null;
+  let switcherBlackoutBtn = null;
+  let switcherScreenLabel = null;
+  let broadcastScreenRegisterFn = null;
+
   function withSyncCode(href) {
-    const query = [];
-    if (syncCode) query.push(`sync-code=${encodeURIComponent(syncCode)}`);
-    if (isPreview) query.push('preview=1');
-    return query.length ? `${href}?${query.join('&')}` : href;
+    const qs = new URLSearchParams();
+    if (syncCode) qs.set('sync-code', syncCode);
+    if (urlScreenParam) qs.set('screen', urlScreenParam);
+    if (isPreview) qs.set('preview', '1');
+    const query = qs.toString();
+    return query ? `${href}?${query}` : href;
+  }
+
+  function applyScreenBlackoutUI(blackedOut, instant = false) {
+    if (isPreview) return;
+    isScreenBlackedOut = Boolean(blackedOut);
+    try {
+      sessionStorage.setItem('onightdivine_screen_blackout', isScreenBlackedOut ? '1' : '0');
+    } catch {
+      // Ignore storage errors
+    }
+    if (blackoutOverlay) {
+      if (instant) {
+        blackoutOverlay.classList.add('is-instant');
+        blackoutOverlay.classList.toggle('is-active', isScreenBlackedOut);
+        requestAnimationFrame(() => blackoutOverlay && blackoutOverlay.classList.remove('is-instant'));
+      } else {
+        blackoutOverlay.classList.toggle('is-active', isScreenBlackedOut);
+      }
+    }
+    if (switcherBlackoutBtn) {
+      switcherBlackoutBtn.classList.toggle('is-on', isScreenBlackedOut);
+      switcherBlackoutBtn.textContent = isScreenBlackedOut ? 'Blacked Out (B)' : 'Blackout (B)';
+    }
+  }
+
+  function setScreenBlackout(blackedOut, syncToCloud = true) {
+    applyScreenBlackoutUI(blackedOut, false);
+    if (broadcastScreenRegisterFn) broadcastScreenRegisterFn();
+    if (syncToCloud && syncCode) {
+      void setScreenBlackoutCloud(syncCode, screenId, isScreenBlackedOut);
+    }
+  }
+
+  function setupBlackoutOverlay() {
+    if (isPreview) return;
+    if (document.querySelector('.blackout-curtain')) {
+      blackoutOverlay = document.querySelector('.blackout-curtain');
+    } else {
+      blackoutOverlay = document.createElement('div');
+      blackoutOverlay.className = 'blackout-curtain';
+      blackoutOverlay.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(blackoutOverlay);
+    }
+    applyScreenBlackoutUI(isScreenBlackedOut, true);
   }
 
   function formatTime(seconds) {
@@ -74,6 +169,23 @@ import {
 
     const menu = document.createElement('div');
     menu.className = 'scene-switcher__menu';
+
+    const screenInfo = document.createElement('div');
+    screenInfo.className = 'scene-switcher__screen-info';
+    switcherScreenLabel = document.createElement('span');
+    switcherScreenLabel.textContent = screenName;
+    switcherBlackoutBtn = document.createElement('button');
+    switcherBlackoutBtn.type = 'button';
+    switcherBlackoutBtn.className = 'scene-switcher__blackout-btn';
+    switcherBlackoutBtn.textContent = isScreenBlackedOut ? 'Blacked Out (B)' : 'Blackout (B)';
+    switcherBlackoutBtn.classList.toggle('is-on', isScreenBlackedOut);
+    switcherBlackoutBtn.addEventListener('click', () => {
+      setScreenBlackout(!isScreenBlackedOut, true);
+    });
+    screenInfo.appendChild(switcherScreenLabel);
+    screenInfo.appendChild(switcherBlackoutBtn);
+    menu.appendChild(screenInfo);
+    menu.appendChild(document.createElement('hr'));
 
     PAGES.forEach((page, idx) => {
       if (idx === 1 || idx === 2) {
@@ -100,71 +212,9 @@ import {
     if (btn) btn.classList.toggle('is-on', active);
   }
 
-  function isBlackoutActive() {
-    if (isPreview) return false;
-    const curtain = document.querySelector('.blackout-curtain');
-    if (curtain) return curtain.classList.contains('is-active');
-    const stage = document.querySelector('.stage');
-    if (stage) return stage.classList.contains('fade-out');
-    return localStorage.getItem(BLACKOUT_STORAGE_KEY) === '1';
-  }
-
-  function setBlackout(active, options) {
-    if (isPreview) return;
-    const opts = Object.assign({ persist: true, broadcast: true, syncCloud: true }, options || {});
-    const next = Boolean(active);
-    const curtain = document.querySelector('.blackout-curtain');
-    if (curtain) {
-      curtain.classList.toggle('is-active', next);
-    } else {
-      const stage = document.querySelector('.stage');
-      if (stage) stage.classList.toggle('fade-out', next);
-    }
-    const fadeBtn = document.querySelector('[data-action="fade"]');
-    if (fadeBtn) fadeBtn.classList.toggle('is-on', next);
-    if (opts.persist) {
-      try {
-        localStorage.setItem(BLACKOUT_STORAGE_KEY, next ? '1' : '0');
-      } catch {
-        // Ignore storage errors
-      }
-    }
-    if (opts.broadcast && remoteChannelInstance) {
-      remoteChannelInstance.postMessage({ type: 'blackout-state', active: next });
-    }
-    if (opts.syncCloud && syncCode) {
-      void saveBlackoutCloud(syncCode, next);
-    }
-  }
-
   function toggleFade(btn) {
-    if (isPreview) return;
-    const next = !isBlackoutActive();
-    setBlackout(next, { persist: true, broadcast: true, syncCloud: true });
-    if (btn) btn.classList.toggle('is-on', next);
-  }
-
-  function setupBlackoutCurtain() {
-    if (isPreview) return;
-    let curtain = document.querySelector('.blackout-curtain');
-    if (!curtain) {
-      curtain = document.createElement('div');
-      curtain.className = 'blackout-curtain';
-      curtain.setAttribute('aria-hidden', 'true');
-      document.body.appendChild(curtain);
-    }
-    let savedBlackout = false;
-    try {
-      savedBlackout = localStorage.getItem(BLACKOUT_STORAGE_KEY) === '1';
-    } catch {
-      savedBlackout = false;
-    }
-    if (savedBlackout) {
-      curtain.style.transition = 'none';
-      curtain.classList.add('is-active');
-      void curtain.offsetHeight;
-      curtain.style.transition = '';
-    }
+    setScreenBlackout(!isScreenBlackedOut, true);
+    if (btn) btn.classList.toggle('is-on', isScreenBlackedOut);
   }
 
   function toggleShift(btn) {
@@ -539,52 +589,56 @@ import {
     };
   }
 
-  let isNavigating = false;
+  // Intro Screen 3-box highlight controller
   let introController = null;
-
   function setupIntroBoxes() {
     const boxes = Array.from(document.querySelectorAll('.intro-box'));
     if (!boxes.length) return;
+    let currentIdx = 0;
 
-    let activeIndex = -1;
-
-    function render() {
+    function setActive(index, sync = true) {
+      currentIdx = Math.max(0, Math.min(boxes.length - 1, Number(index) || 0));
       boxes.forEach((box, idx) => {
-        box.classList.toggle('is-active', idx === activeIndex);
+        box.classList.toggle('is-active', idx === currentIdx);
       });
+      if (sync && !isPreview && syncCode) {
+        void saveIntroIndexCloud(syncCode, currentIdx);
+      }
     }
 
     boxes.forEach((box, idx) => {
       box.addEventListener('click', () => {
-        activeIndex = activeIndex === idx ? -1 : idx;
-        render();
+        if (!isPreview) setActive(idx, true);
       });
     });
 
-    render();
+    setActive(0, false);
 
     introController = {
       next() {
-        if (activeIndex < boxes.length - 1) {
-          activeIndex += 1;
-          render();
+        if (currentIdx < boxes.length - 1) {
+          setActive(currentIdx + 1, true);
           return true;
         }
         return false;
       },
       prev() {
-        if (activeIndex > -1) {
-          activeIndex -= 1;
-          render();
+        if (currentIdx > 0) {
+          setActive(currentIdx - 1, true);
           return true;
         }
         return false;
       },
+      setIndex(idx) {
+        setActive(idx, false);
+      },
     };
   }
 
+  let isNavigating = false;
+
   function goNextPage() {
-    if (isNavigating) return;
+    if (isPreview || isNavigating) return;
     const idx = SLIDE_ORDER.indexOf(currentFile);
     if (idx !== -1 && idx < SLIDE_ORDER.length - 1) {
       isNavigating = true;
@@ -593,7 +647,7 @@ import {
   }
 
   function goPrevPage() {
-    if (isNavigating) return;
+    if (isPreview || isNavigating) return;
     const idx = SLIDE_ORDER.indexOf(currentFile);
     if (idx > 0) {
       isNavigating = true;
@@ -602,6 +656,7 @@ import {
   }
 
   function setupKeyboard() {
+    if (isPreview) return;
     document.addEventListener('keydown', (e) => {
       if (e.repeat) return;
       if (e.ctrlKey && e.key.toLowerCase() === 'r' && verseController) {
@@ -612,10 +667,12 @@ import {
       if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
 
       if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+        if (introController && introController.next()) return;
         if (verseController && verseController.next()) return;
         if (introController && introController.next()) return;
         goNextPage();
       } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        if (introController && introController.prev()) return;
         if (verseController && verseController.prev()) return;
         if (introController && introController.prev()) return;
         goPrevPage();
@@ -657,6 +714,7 @@ import {
         const btn = document.querySelector('[data-action="star"]');
         toggleLayer('.js-star-layer', btn);
       } else if (e.key.toLowerCase() === 'f' || e.key.toLowerCase() === 'b') {
+        e.preventDefault();
         const btn = document.querySelector('[data-action="fade"]');
         toggleFade(btn);
       }
@@ -743,14 +801,28 @@ import {
       }
     }
 
+    function broadcastScreenRegister() {
+      if (isPreview) return;
+      channel.postMessage({
+        type: 'screen-register',
+        screenId,
+        screenName,
+        page: currentFile,
+        title: document.title,
+        blackedOut: isScreenBlackedOut,
+      });
+    }
+    broadcastScreenRegisterFn = broadcastScreenRegister;
+
     function broadcastSceneState() {
+      if (isPreview) return;
       const glowPos = getGlowPos();
       channel.postMessage({
         type: 'scene-state',
         page: currentFile,
         title: document.title,
         isSong: Boolean(document.querySelector('.verse-slide')),
-        hasSteps: Boolean(document.querySelector('.intro-box')),
+        hasIntroBoxes: Boolean(document.querySelector('.intro-box')),
         hasAudio: Boolean(document.querySelector('audio')),
         hasEffect: Boolean(effectLayer),
         hasStar: Boolean(document.querySelector('.js-star-layer')),
@@ -761,6 +833,7 @@ import {
         glowX: glowPos.x,
         glowY: glowPos.y,
       });
+      broadcastScreenRegister();
     }
 
     const PROCESSED_IDS_KEY = isPreview ? 'onightdivine_preview_processed_remote_ids' : 'onightdivine_processed_remote_ids';
@@ -798,18 +871,45 @@ import {
         return;
       }
 
+      if (action === 'query-screens') {
+        broadcastScreenRegister();
+        return;
+      }
+
+      if (action === 'set-blackout' && payload) {
+        if (payload.targetScreenId === 'all' || payload.targetScreenId === screenId) {
+          applyScreenBlackoutUI(Boolean(payload.blackedOut), false);
+          broadcastScreenRegister();
+        }
+        return;
+      }
+
+      if (action === 'rename-screen' && payload) {
+        if (payload.targetScreenId === screenId && typeof payload.screenName === 'string' && payload.screenName.trim()) {
+          screenName = payload.screenName.trim();
+          try {
+            sessionStorage.setItem('onightdivine_screen_name', screenName);
+          } catch {
+            // Ignore storage errors
+          }
+          if (switcherScreenLabel) switcherScreenLabel.textContent = screenName;
+          broadcastScreenRegister();
+        }
+        return;
+      }
+
       if (action === 'navigate-to' && payload && payload.page) {
-        if (!isNavigating && payload.page !== currentFile) {
+        if (!isPreview && !isNavigating && payload.page !== currentFile) {
           isNavigating = true;
           window.location.href = withSyncCode(payload.page);
         }
       } else if (action === 'prev-page') {
-        if (verseController && verseController.prev()) return;
         if (introController && introController.prev()) return;
+        if (verseController && verseController.prev()) return;
         goPrevPage();
       } else if (action === 'next-page') {
-        if (verseController && verseController.next()) return;
         if (introController && introController.next()) return;
+        if (verseController && verseController.next()) return;
         goNextPage();
       } else if (action === 'next-word' && verseController) {
         if (!verseController.nextWord()) goNextPage();
@@ -822,9 +922,9 @@ import {
       } else if (action === 'toggle-star') {
         toggleLayer('.js-star-layer', document.querySelector('[data-action="star"]'));
       } else if (action === 'toggle-fade' || action === 'toggle-blackout') {
-        toggleFade(document.querySelector('[data-action="fade"]'));
-      } else if (action === 'set-blackout' && payload) {
-        setBlackout(Boolean(payload.active), { persist: true, broadcast: false, syncCloud: false });
+        if (!payload?.targetScreenId || payload.targetScreenId === 'all' || payload.targetScreenId === screenId) {
+          toggleFade(document.querySelector('[data-action="fade"]'));
+        }
       } else if (action && action.startsWith('toggle-animal-')) {
         const animalKey = action.slice('toggle-animal-'.length);
         toggleLayer(`.js-animal-${animalKey}`);
@@ -911,10 +1011,45 @@ import {
         handleAction(payload.action, payload);
       });
 
-      if (!isPreview) {
-        subscribeBlackout(syncCode, (active) => {
-          setBlackout(active, { persist: true, broadcast: true, syncCloud: false });
+      if (introController) {
+        subscribeIntroIndex(syncCode, (idx) => {
+          introController.setIndex(idx);
         });
+      }
+
+      if (!isPreview) {
+        void registerScreenCloud(syncCode, {
+          id: screenId,
+          name: screenName,
+          page: currentFile,
+          title: document.title,
+          online: true,
+          lastSeen: Date.now(),
+        });
+
+        subscribeScreenBlackout(syncCode, screenId, (blackedOut) => {
+          applyScreenBlackoutUI(blackedOut, false);
+          broadcastScreenRegister();
+        });
+
+        subscribeGlobalBlackout(syncCode, (blackedOut) => {
+          applyScreenBlackoutUI(blackedOut, false);
+          broadcastScreenRegister();
+        });
+
+        subscribeScreens(syncCode, (screens) => {
+          const mine = screens && screens[screenId];
+          if (mine && mine.name && mine.name.trim() && mine.name.trim() !== screenName) {
+            screenName = mine.name.trim();
+            try {
+              sessionStorage.setItem('onightdivine_screen_name', screenName);
+            } catch {
+              // Ignore storage errors
+            }
+            if (switcherScreenLabel) switcherScreenLabel.textContent = screenName;
+          }
+        });
+
         void saveCurrentSceneCloud(syncCode, currentFile, document.title);
       }
     }
@@ -925,7 +1060,10 @@ import {
   }
 
   document.addEventListener('DOMContentLoaded', () => {
-    setupBlackoutCurtain();
+    if (isPreview) {
+      document.body.classList.add('is-preview');
+    }
+    setupBlackoutOverlay();
     buildSwitcher();
     setupHud();
     setupScriptPanel();

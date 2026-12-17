@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Live Script — O Night Divine</title>
   <style>
     *, *::before, *::after {
@@ -42,13 +42,16 @@
       --focus-ring: #1d4ed8;
     }
 
+    html, body, button, a, input, select {
+      touch-action: manipulation;
+    }
+
     body {
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
       background-color: var(--bg);
       color: var(--text);
       line-height: 1.65;
       min-height: 100vh;
-      touch-action: manipulation;
     }
 
     :focus-visible {
@@ -241,7 +244,7 @@
 
   <script type="module">
     import { ONIGHT_DIVINE_SCRIPTS } from '../shared/onightdivine-script.ts';
-    import { getSyncCodeFromUrl, normalizeSyncCode, subscribeCurrentScene, subscribeNarrators, sendRemoteCommandCloud, subscribeBlackout, saveBlackoutCloud } from '../shared/onightdivine-sync.ts';
+    import { getSyncCodeFromUrl, normalizeSyncCode, subscribeCurrentScene, subscribeNarrators, sendRemoteCommandCloud, subscribeGlobalBlackout, saveGlobalBlackoutCloud } from '../shared/onightdivine-sync.ts';
 
     const SCENE_TITLES = {
       'scene1.html': '1. The Annunciation (Mary’s House)',
@@ -462,10 +465,10 @@
         // Ignore storage errors
       }
       updateBlackoutBtnUI(next);
-      remoteChannel?.postMessage({ id, action: 'set-blackout', active: next });
+      remoteChannel?.postMessage({ id, action: 'set-blackout', targetScreenId: 'all', blackedOut: next });
       if (syncCode) {
-        void saveBlackoutCloud(syncCode, next);
-        void sendRemoteCommandCloud(syncCode, 'set-blackout', { active: next }, id);
+        void saveGlobalBlackoutCloud(syncCode, next);
+        void sendRemoteCommandCloud(syncCode, 'set-blackout', { targetScreenId: 'all', blackedOut: next }, id);
       }
     });
 
@@ -486,7 +489,7 @@
         }
       });
 
-      subscribeBlackout(syncCode, (active) => {
+      subscribeGlobalBlackout(syncCode, (active) => {
         isBlackoutActive = active;
         try {
           localStorage.setItem(BLACKOUT_STORAGE_KEY, active ? '1' : '0');

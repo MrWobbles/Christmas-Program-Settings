@@ -14,10 +14,17 @@ import {
   subscribeCurrentScene,
   subscribeAnimalsLayout,
   saveAnimalLayoutCloud,
-  subscribeBlackout,
-  saveBlackoutCloud,
+  subscribeGlobalBlackout,
+  saveGlobalBlackoutCloud,
   generateEasySyncCode,
+  subscribeScreens,
+  subscribeBlackoutMap,
+  setScreenBlackoutCloud,
+  setAllScreensBlackoutCloud,
+  renameScreenCloud,
+  removeScreenCloud,
   type AnimalLayout,
+  type ScreenInfo,
 } from './onightdivine-sync';
 
 interface ControlState {
@@ -455,7 +462,9 @@ function updateAnimalPadUI(): void {
 let unsubNarrators: (() => void) | null = null;
 let unsubAnimals: (() => void) | null = null;
 let unsubCurrentScene: (() => void) | null = null;
+let unsubScreens: (() => void) | null = null;
 let unsubBlackout: (() => void) | null = null;
+let unsubGlobalBlackout: (() => void) | null = null;
 
 const BLACKOUT_STORAGE_KEY = 'onightdivine_blackout_v1';
 let isBlackoutActive = false;
@@ -474,40 +483,116 @@ function updateBlackoutButtonUI(active: boolean): void {
     : 'Fade to Black<br><small>(B / F)</small>';
 }
 
-let lastPreviewSrc = '';
-function updateStagePreview(page: string, title?: string): void {
-  const frame = document.getElementById('stagePreviewFrame') as HTMLIFrameElement | null;
-  const label = document.getElementById('stagePreviewLabel');
-  if (label) {
-    label.textContent = title ? title.replace(/\s*—\s*O Night Divine$/i, '') : page;
-  }
-  if (!frame || !page) return;
-  const query = ['preview=1'];
+let remoteBroadcastChannel: BroadcastChannel | null = null;
+const connectedScreens: Record<string, ScreenInfo> = {};
+const screenBlackoutMap: Record<string, boolean> = {};
+
+function updatePreviewBlackoutBadge(): void {
+  const badge = document.getElementById('livePreviewBlackoutBadge');
+  if (!badge) return;
+  const anyBlackedOut = isBlackoutActive || Object.values(screenBlackoutMap).some(Boolean);
+  badge.style.display = anyBlackedOut ? 'inline-block' : 'none';
+}
+
+function updateLiveScreenPreview(page: string): void {
+  const iframe = document.getElementById('liveScreenPreviewFrame') as HTMLIFrameElement | null;
+  if (!iframe || !page) return;
+  const qs = new URLSearchParams();
+  qs.set('preview', '1');
   if (state.currentCode) {
-    query.push(`sync-code=${encodeURIComponent(state.currentCode)}`);
+    qs.set('sync-code', state.currentCode);
   }
-  const nextSrc = `../ONightDivine/${page}?${query.join('&')}`;
-  if (nextSrc !== lastPreviewSrc) {
-    lastPreviewSrc = nextSrc;
-    frame.src = nextSrc;
+  const nextSrc = `../ONightDivine/${page}?${qs.toString()}`;
+  if (iframe.getAttribute('data-preview-src') !== nextSrc) {
+    iframe.setAttribute('data-preview-src', nextSrc);
+    iframe.src = nextSrc;
+  }
+  updatePreviewBlackoutBadge();
+}
+
+function renderConnectedScreens(): void {
+  const listEl = document.getElementById('connectedScreensList');
+  if (!listEl) return;
+  updatePreviewBlackoutBadge();
+
+  const screens = Object.values(connectedScreens).sort((a, b) => {
+    if (a.online !== b.online) return a.online ? -1 : 1;
+    return (a.name || a.id).localeCompare(b.name || b.id);
+  });
+
+  if (screens.length === 0) {
+    listEl.innerHTML =
+      '<p class="form-hint">No stage screens connected yet. Open a stage screen with this Sync Code (or add <code>&amp;screen=Name</code> to name it).</p>';
+    return;
+  }
+
+  listEl.innerHTML = screens
+    .map((scr) => {
+      const isBlackedOut = Boolean(screenBlackoutMap[scr.id]);
+      const cleanTitle = (scr.title || scr.page || '').replace(/\s*—\s*O Night Divine$/i, '');
+      const rowClasses = [
+        'screen-row',
+        isBlackedOut ? 'screen-row--blackout' : '',
+        !scr.online ? 'screen-row--offline' : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+      return `
+        <div class="${rowClasses}" data-screen-id="${escapeHtml(scr.id)}">
+          <div class="screen-row__meta">
+            <span class="screen-row__dot${scr.online ? ' screen-row__dot--online' : ''}" title="${scr.online ? 'Online' : 'Offline'}"></span>
+            <div class="screen-row__info">
+              <span class="screen-row__name">${escapeHtml(scr.name || scr.id)}</span>
+              <span class="screen-row__page">${escapeHtml(cleanTitle)}${!scr.online ? ' (offline)' : ''}</span>
+            </div>
+          </div>
+          <div class="screen-row__actions">
+            <button type="button" class="btn btn-small ${isBlackedOut ? 'btn-danger' : 'btn-secondary'}" data-toggle-screen-blackout="${escapeHtml(scr.id)}">
+              ${isBlackedOut ? 'Blacked Out' : 'Blackout'}
+            </button>
+            <button type="button" class="btn btn-small btn-outline" data-rename-screen="${escapeHtml(scr.id)}" title="Rename screen">✎</button>
+            <button type="button" class="btn btn-small btn-outline" data-remove-screen="${escapeHtml(scr.id)}" title="Remove screen">✕</button>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+function setSingleScreenBlackout(screenId: string, blackedOut: boolean): void {
+  screenBlackoutMap[screenId] = blackedOut;
+  renderConnectedScreens();
+  if (remoteBroadcastChannel) {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    remoteBroadcastChannel.postMessage({
+      id,
+      action: 'set-blackout',
+      targetScreenId: screenId,
+      blackedOut,
+    });
+  }
+  if (state.currentCode) {
+    void setScreenBlackoutCloud(state.currentCode, screenId, blackedOut);
   }
 }
 
-function initStagePreviewScaler(): void {
-  const box = document.getElementById('stagePreviewBox');
-  const frame = document.getElementById('stagePreviewFrame') as HTMLIFrameElement | null;
-  if (!box || !frame) return;
-  const updateScale = () => {
-    const scale = box.clientWidth / 1280;
-    if (scale > 0) {
-      frame.style.transform = `scale(${scale})`;
-    }
-  };
-  updateScale();
-  if (typeof ResizeObserver !== 'undefined') {
-    new ResizeObserver(updateScale).observe(box);
-  } else {
-    window.addEventListener('resize', updateScale);
+function setAllScreensBlackout(blackedOut: boolean): void {
+  const ids = Object.keys(connectedScreens);
+  ids.forEach((id) => {
+    screenBlackoutMap[id] = blackedOut;
+  });
+  renderConnectedScreens();
+  if (remoteBroadcastChannel) {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    remoteBroadcastChannel.postMessage({
+      id,
+      action: 'set-blackout',
+      targetScreenId: 'all',
+      blackedOut,
+    });
+  }
+  if (state.currentCode && ids.length) {
+    void setAllScreensBlackoutCloud(state.currentCode, ids, blackedOut);
   }
 }
 
@@ -538,6 +623,7 @@ function updateConnectionUI(): void {
     disconnectSection.style.display = 'block';
     updateONightLinksWithCode();
     syncONightNarratorsSubscription();
+    updateLiveScreenPreview(currentONightPage);
     renderRoomLinks();
   } else {
     codeSetupSection.style.display = 'block';
@@ -559,10 +645,21 @@ function updateConnectionUI(): void {
       unsubCurrentScene();
       unsubCurrentScene = null;
     }
+    if (unsubScreens) {
+      unsubScreens();
+      unsubScreens = null;
+    }
     if (unsubBlackout) {
       unsubBlackout();
       unsubBlackout = null;
     }
+    if (unsubGlobalBlackout) {
+      unsubGlobalBlackout();
+      unsubGlobalBlackout = null;
+    }
+    Object.keys(connectedScreens).forEach((k) => delete connectedScreens[k]);
+    Object.keys(screenBlackoutMap).forEach((k) => delete screenBlackoutMap[k]);
+    renderConnectedScreens();
     loadSavedCodes();
     renderRoomLinks();
   }
@@ -592,8 +689,8 @@ function renderRoomLinks(): void {
   const linkEntries: Array<[string, string]> =
     activePlay === 'ONightDivine'
       ? [
-          ['Opening Slide (First Screen)', 'ONightDivine/intro.html'],
-          ['Title / Stage Screen', 'ONightDivine/title.html'],
+          ['Stage Screen (Starts at Intro)', 'ONightDivine/intro.html'],
+          ['Title Screen', 'ONightDivine/title.html'],
           ['Live Script Reader', 'ONightDivine/script.html'],
           ['Hub & Checklist', 'ONightDivine/index.html'],
         ]
@@ -1286,6 +1383,7 @@ interface SceneCapabilities {
   hasFade?: boolean;
   hasHud?: boolean;
   hasAnimals?: boolean;
+  hasIntroBoxes?: boolean;
   glowX?: number;
   glowY?: number;
 }
@@ -1305,8 +1403,8 @@ function updateGlowPadUI(x: number, y: number): void {
 }
 
 const NARRATOR_STORAGE_KEY = 'onightdivine_narrator_names_v1';
-let currentONightPage = 'title.html';
-let currentONightCaps: SceneCapabilities = { page: 'title.html', title: 'Title Screen' };
+let currentONightPage = 'intro.html';
+let currentONightCaps: SceneCapabilities = { page: 'intro.html', title: 'Intro Screen', hasIntroBoxes: true };
 let onightCueListRef: Array<{ label: string; href: string; page: string; tag: string; caps: SceneCapabilities }> = [];
 
 function loadNarratorNames(): Record<string, string> {
@@ -1353,7 +1451,7 @@ function renderActiveSceneScript(page: string): void {
 function applySceneCapabilities(caps: SceneCapabilities): void {
   currentONightPage = caps.page;
   currentONightCaps = caps;
-  updateStagePreview(caps.page, caps.title);
+  updateLiveScreenPreview(caps.page);
   const heading = document.getElementById('liveStageHeading');
   if (heading) {
     heading.textContent = caps.title
@@ -1503,11 +1601,41 @@ function syncONightNarratorsSubscription(): void {
     }
   });
 
+  if (unsubScreens) {
+    unsubScreens();
+    unsubScreens = null;
+  }
+  unsubScreens = subscribeScreens(state.currentCode, (screens) => {
+    Object.keys(connectedScreens).forEach((k) => {
+      if (!screens[k]) delete connectedScreens[k];
+    });
+    Object.entries(screens).forEach(([key, scr]) => {
+      if (scr && scr.id) {
+        connectedScreens[key] = scr;
+      }
+    });
+    renderConnectedScreens();
+  });
+
   if (unsubBlackout) {
     unsubBlackout();
     unsubBlackout = null;
   }
-  unsubBlackout = subscribeBlackout(state.currentCode, (active) => {
+  unsubBlackout = subscribeBlackoutMap(state.currentCode, (map) => {
+    Object.keys(screenBlackoutMap).forEach((k) => {
+      if (!(k in map)) delete screenBlackoutMap[k];
+    });
+    Object.entries(map).forEach(([key, val]) => {
+      screenBlackoutMap[key] = Boolean(val);
+    });
+    renderConnectedScreens();
+  });
+
+  if (unsubGlobalBlackout) {
+    unsubGlobalBlackout();
+    unsubGlobalBlackout = null;
+  }
+  unsubGlobalBlackout = subscribeGlobalBlackout(state.currentCode, (active) => {
     isBlackoutActive = active;
     try {
       localStorage.setItem(BLACKOUT_STORAGE_KEY, active ? '1' : '0');
@@ -1515,6 +1643,7 @@ function syncONightNarratorsSubscription(): void {
       // Ignore storage errors
     }
     updateBlackoutButtonUI(active);
+    updatePreviewBlackoutBadge();
   });
 }
 
@@ -1535,7 +1664,7 @@ function initPlayMode(): void {
     if (subtitle) subtitle.textContent = 'O Night Divine — Shadow Play Admin & Runner';
 
     const cues: Array<{ label: string; href: string; page: string; tag: string; caps: SceneCapabilities }> = [
-      { label: 'Opening: First Christmas Night', href: '../ONightDivine/intro.html', page: 'intro.html', tag: 'Intro', caps: { page: 'intro.html', title: 'Opening: First Christmas Night', hasSteps: true } },
+      { label: 'Intro Screen', href: '../ONightDivine/intro.html', page: 'intro.html', tag: 'Intro', caps: { page: 'intro.html', title: 'Intro Screen', hasIntroBoxes: true } },
       { label: 'Title Screen', href: '../ONightDivine/title.html', page: 'title.html', tag: 'Title', caps: { page: 'title.html', title: 'Title Screen' } },
       { label: 'Song 1: Amazing Grace', href: '../ONightDivine/song1-amazing-grace.html', page: 'song1-amazing-grace.html', tag: 'Prelude', caps: { page: 'song1-amazing-grace.html', title: 'Song 1: Amazing Grace', isSong: true, hasAudio: true, hasHud: true } },
       { label: '1. The Annunciation (Mary’s House)', href: '../ONightDivine/scene1.html', page: 'scene1.html', tag: 'Scene 1', caps: { page: 'scene1.html', title: '1. The Annunciation', hasEffect: true, hasHud: true } },
@@ -1595,9 +1724,8 @@ function initPlayMode(): void {
       }
     }
 
-    // Default to Opening Slide buttons until an open stage tab reports its state
+    // Default to Intro Screen buttons until an open stage tab reports its state
     applySceneCapabilities(cues[0].caps);
-    initStagePreviewScaler();
     updateBlackoutButtonUI(isBlackoutActive);
   } else {
     if (subtitle) subtitle.textContent = '2025 Christmas Tour — Remote control for all rooms';
@@ -1606,12 +1734,24 @@ function initPlayMode(): void {
   // Wire Live Stage / Lyrics remote buttons via BroadcastChannel
   if (typeof BroadcastChannel !== 'undefined') {
     const remoteChannel = new BroadcastChannel('christmas-program-remote');
+    remoteBroadcastChannel = remoteChannel;
     remoteChannel.addEventListener('message', (event: MessageEvent) => {
       if (event.data?.type === 'scene-state') {
         applySceneCapabilities(event.data as SceneCapabilities);
-      } else if (event.data?.type === 'blackout-state') {
-        isBlackoutActive = Boolean(event.data.active);
-        updateBlackoutButtonUI(isBlackoutActive);
+      } else if (event.data?.type === 'screen-register' && event.data.screenId) {
+        const sid = String(event.data.screenId);
+        connectedScreens[sid] = {
+          id: sid,
+          name: String(event.data.screenName || connectedScreens[sid]?.name || sid),
+          page: String(event.data.page || ''),
+          title: String(event.data.title || ''),
+          online: true,
+          lastSeen: Date.now(),
+        };
+        if (typeof event.data.blackedOut === 'boolean') {
+          screenBlackoutMap[sid] = event.data.blackedOut;
+        }
+        renderConnectedScreens();
       }
     });
     document.querySelectorAll<HTMLButtonElement>('[data-remote-action]').forEach((btn) => {
@@ -1629,14 +1769,29 @@ function initPlayMode(): void {
             // Ignore storage errors
           }
           updateBlackoutButtonUI(next);
-          remoteChannel.postMessage({ id, action: 'set-blackout', active: next });
-          void saveBlackoutCloud(state.currentCode, next);
-          void sendRemoteCommandCloud(state.currentCode, 'set-blackout', { active: next }, id);
+          updatePreviewBlackoutBadge();
+          const allIds = Object.keys(connectedScreens);
+          allIds.forEach((sid) => {
+            screenBlackoutMap[sid] = next;
+          });
+          renderConnectedScreens();
+          remoteChannel.postMessage({ id, action: 'set-blackout', targetScreenId: 'all', blackedOut: next });
+          void saveGlobalBlackoutCloud(state.currentCode, next);
+          if (allIds.length) {
+            void setAllScreensBlackoutCloud(state.currentCode, allIds, next);
+          }
+          void sendRemoteCommandCloud(state.currentCode, 'set-blackout', { targetScreenId: 'all', blackedOut: next }, id);
           return;
         }
 
         // Use idempotent navigate-to for scene-to-scene Prev/Next so it can never double-advance
-        if ((action === 'next-page' || action === 'prev-page') && getActivePlay() === 'ONightDivine' && !currentONightCaps.isSong && !currentONightCaps.hasSteps && onightCueListRef.length) {
+        if (
+          (action === 'next-page' || action === 'prev-page') &&
+          getActivePlay() === 'ONightDivine' &&
+          !currentONightCaps.isSong &&
+          !currentONightCaps.hasIntroBoxes &&
+          onightCueListRef.length
+        ) {
           const curIdx = onightCueListRef.findIndex((c) => c.page === currentONightPage);
           const delta = action === 'next-page' ? 1 : -1;
           const targetIdx = curIdx === -1 ? 0 : Math.max(0, Math.min(onightCueListRef.length - 1, curIdx + delta));
@@ -1654,8 +1809,57 @@ function initPlayMode(): void {
         void sendRemoteCommandCloud(state.currentCode, action, undefined, id);
       });
     });
+
+    // Wire per-screen blackout list & bulk buttons
+    const screensListEl = document.getElementById('connectedScreensList');
+    if (screensListEl) {
+      screensListEl.addEventListener('click', (e) => {
+        const target = e.target as HTMLElement;
+        const toggleId = target.getAttribute('data-toggle-screen-blackout');
+        if (toggleId) {
+          setSingleScreenBlackout(toggleId, !screenBlackoutMap[toggleId]);
+          return;
+        }
+        const renameId = target.getAttribute('data-rename-screen');
+        if (renameId) {
+          const currentName = connectedScreens[renameId]?.name || renameId;
+          const nextName = prompt('Rename this screen (e.g., Stage Projector, Lyrics TV):', currentName);
+          if (nextName && nextName.trim()) {
+            const trimmed = nextName.trim();
+            if (connectedScreens[renameId]) {
+              connectedScreens[renameId].name = trimmed;
+            }
+            renderConnectedScreens();
+            remoteChannel.postMessage({
+              id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+              action: 'rename-screen',
+              targetScreenId: renameId,
+              screenName: trimmed,
+            });
+            if (state.currentCode) {
+              void renameScreenCloud(state.currentCode, renameId, trimmed);
+            }
+          }
+          return;
+        }
+        const removeId = target.getAttribute('data-remove-screen');
+        if (removeId) {
+          delete connectedScreens[removeId];
+          delete screenBlackoutMap[removeId];
+          renderConnectedScreens();
+          if (state.currentCode) {
+            void removeScreenCloud(state.currentCode, removeId);
+          }
+        }
+      });
+    }
+
+    document.getElementById('blackoutAllBtn')?.addEventListener('click', () => setAllScreensBlackout(true));
+    document.getElementById('clearBlackoutAllBtn')?.addEventListener('click', () => setAllScreensBlackout(false));
+
     if (activePlay === 'ONightDivine') {
       remoteChannel.postMessage({ action: 'query-scene' });
+      remoteChannel.postMessage({ action: 'query-screens' });
     }
 
     const pad = document.getElementById('glowPositionPad');
