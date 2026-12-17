@@ -16,12 +16,15 @@ import {
   subscribeGlowPos,
   subscribeAnimalsLayout,
   subscribeRemoteCommands,
-  saveCurrentSceneCloud
+  saveCurrentSceneCloud,
+  subscribeBlackout,
+  saveBlackoutCloud
 } from './onightdivine-sync.ts';
 
 (function () {
   const PAGES = [
     { href: 'index.html', label: 'Program Hub & Checklist' },
+    { href: 'intro.html', label: 'Opening: The First Christmas Night' },
     { href: 'title.html', label: 'Title Screen' },
     { href: 'song1-amazing-grace.html', label: 'Song 1: Amazing Grace (Prelude)' },
     { href: 'scene1.html', label: '1. The Annunciation (Mary’s House)' },
@@ -39,9 +42,17 @@ import {
   const SLIDE_ORDER = PAGES.slice(1).map((p) => p.href);
   const currentFile = window.location.pathname.split('/').pop() || 'index.html';
   const syncCode = getSyncCodeFromUrl();
+  const isPreview = new URLSearchParams(window.location.search).get('preview') === '1';
+  const BLACKOUT_STORAGE_KEY = 'onightdivine_blackout_v1';
+  const remoteChannelInstance = typeof BroadcastChannel !== 'undefined'
+    ? new BroadcastChannel('christmas-program-remote')
+    : null;
 
   function withSyncCode(href) {
-    return syncCode ? `${href}?sync-code=${encodeURIComponent(syncCode)}` : href;
+    const query = [];
+    if (syncCode) query.push(`sync-code=${encodeURIComponent(syncCode)}`);
+    if (isPreview) query.push('preview=1');
+    return query.length ? `${href}?${query.join('&')}` : href;
   }
 
   function formatTime(seconds) {
@@ -52,6 +63,7 @@ import {
   }
 
   function buildSwitcher() {
+    if (isPreview) return;
     const nav = document.createElement('div');
     nav.className = 'scene-switcher';
 
@@ -88,25 +100,71 @@ import {
     if (btn) btn.classList.toggle('is-on', active);
   }
 
-  function toggleFade(btn) {
+  function isBlackoutActive() {
+    if (isPreview) return false;
+    const curtain = document.querySelector('.blackout-curtain');
+    if (curtain) return curtain.classList.contains('is-active');
+    const stage = document.querySelector('.stage');
+    if (stage) return stage.classList.contains('fade-out');
+    return localStorage.getItem(BLACKOUT_STORAGE_KEY) === '1';
+  }
+
+  function setBlackout(active, options) {
+    if (isPreview) return;
+    const opts = Object.assign({ persist: true, broadcast: true, syncCloud: true }, options || {});
+    const next = Boolean(active);
     const curtain = document.querySelector('.blackout-curtain');
     if (curtain) {
-      const faded = curtain.classList.toggle('is-active');
-      if (btn) btn.classList.toggle('is-on', faded);
-      return;
+      curtain.classList.toggle('is-active', next);
+    } else {
+      const stage = document.querySelector('.stage');
+      if (stage) stage.classList.toggle('fade-out', next);
     }
-    const stage = document.querySelector('.stage');
-    if (!stage) return;
-    const faded = stage.classList.toggle('fade-out');
-    if (btn) btn.classList.toggle('is-on', faded);
+    const fadeBtn = document.querySelector('[data-action="fade"]');
+    if (fadeBtn) fadeBtn.classList.toggle('is-on', next);
+    if (opts.persist) {
+      try {
+        localStorage.setItem(BLACKOUT_STORAGE_KEY, next ? '1' : '0');
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    if (opts.broadcast && remoteChannelInstance) {
+      remoteChannelInstance.postMessage({ type: 'blackout-state', active: next });
+    }
+    if (opts.syncCloud && syncCode) {
+      void saveBlackoutCloud(syncCode, next);
+    }
+  }
+
+  function toggleFade(btn) {
+    if (isPreview) return;
+    const next = !isBlackoutActive();
+    setBlackout(next, { persist: true, broadcast: true, syncCloud: true });
+    if (btn) btn.classList.toggle('is-on', next);
   }
 
   function setupBlackoutCurtain() {
-    if (document.querySelector('.blackout-curtain')) return;
-    const curtain = document.createElement('div');
-    curtain.className = 'blackout-curtain';
-    curtain.setAttribute('aria-hidden', 'true');
-    document.body.appendChild(curtain);
+    if (isPreview) return;
+    let curtain = document.querySelector('.blackout-curtain');
+    if (!curtain) {
+      curtain = document.createElement('div');
+      curtain.className = 'blackout-curtain';
+      curtain.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(curtain);
+    }
+    let savedBlackout = false;
+    try {
+      savedBlackout = localStorage.getItem(BLACKOUT_STORAGE_KEY) === '1';
+    } catch {
+      savedBlackout = false;
+    }
+    if (savedBlackout) {
+      curtain.style.transition = 'none';
+      curtain.classList.add('is-active');
+      void curtain.offsetHeight;
+      curtain.style.transition = '';
+    }
   }
 
   function toggleShift(btn) {
@@ -125,6 +183,7 @@ import {
   }
 
   function setupScriptPanel() {
+    if (isPreview) return;
     const entries = ONIGHT_DIVINE_SCRIPTS[currentFile];
     if (!entries || !entries.length) return;
 
@@ -171,6 +230,7 @@ import {
   }
 
   function setupHud() {
+    if (isPreview) return;
     const hud = document.querySelector('.tech-hud');
     if (!hud) return;
 
@@ -480,6 +540,48 @@ import {
   }
 
   let isNavigating = false;
+  let introController = null;
+
+  function setupIntroBoxes() {
+    const boxes = Array.from(document.querySelectorAll('.intro-box'));
+    if (!boxes.length) return;
+
+    let activeIndex = -1;
+
+    function render() {
+      boxes.forEach((box, idx) => {
+        box.classList.toggle('is-active', idx === activeIndex);
+      });
+    }
+
+    boxes.forEach((box, idx) => {
+      box.addEventListener('click', () => {
+        activeIndex = activeIndex === idx ? -1 : idx;
+        render();
+      });
+    });
+
+    render();
+
+    introController = {
+      next() {
+        if (activeIndex < boxes.length - 1) {
+          activeIndex += 1;
+          render();
+          return true;
+        }
+        return false;
+      },
+      prev() {
+        if (activeIndex > -1) {
+          activeIndex -= 1;
+          render();
+          return true;
+        }
+        return false;
+      },
+    };
+  }
 
   function goNextPage() {
     if (isNavigating) return;
@@ -511,9 +613,11 @@ import {
 
       if (e.key === 'ArrowRight' || e.key === 'PageDown') {
         if (verseController && verseController.next()) return;
+        if (introController && introController.next()) return;
         goNextPage();
       } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
         if (verseController && verseController.prev()) return;
+        if (introController && introController.prev()) return;
         goPrevPage();
       } else if (e.key.toLowerCase() === 'i') {
         const hud = document.querySelector('.tech-hud');
@@ -525,14 +629,23 @@ import {
         verseController.markTime();
       } else if (e.key.toLowerCase() === 'w' && verseController) {
         verseController.markWord();
-      } else if (e.key === 'Enter' && verseController) {
+      } else if (e.key === 'Enter' && (verseController || introController)) {
         if (e.target && e.target.tagName === 'BUTTON') return;
         e.preventDefault();
-        if (!verseController.next()) goNextPage();
+        if (verseController) {
+          if (!verseController.next()) goNextPage();
+        } else if (introController) {
+          if (!introController.next()) goNextPage();
+        }
       } else if (e.key.toLowerCase() === 'l' || e.key === ' ') {
         if (verseController && e.key === ' ') {
           e.preventDefault();
           if (!verseController.nextWord()) goNextPage();
+          return;
+        }
+        if (introController && e.key === ' ') {
+          e.preventDefault();
+          if (!introController.next()) goNextPage();
           return;
         }
         const btn = document.querySelector('[data-action="effect"]');
@@ -559,8 +672,8 @@ import {
   }
 
   function setupRemoteChannel() {
-    if (typeof BroadcastChannel === 'undefined') return;
-    const channel = new BroadcastChannel('christmas-program-remote');
+    if (!remoteChannelInstance) return;
+    const channel = remoteChannelInstance;
     const glowStorageKey = `onightdivine_glow_pos:${currentFile}`;
     const effectLayer = document.querySelector('.js-effect-layer');
 
@@ -637,6 +750,7 @@ import {
         page: currentFile,
         title: document.title,
         isSong: Boolean(document.querySelector('.verse-slide')),
+        hasSteps: Boolean(document.querySelector('.intro-box')),
         hasAudio: Boolean(document.querySelector('audio')),
         hasEffect: Boolean(effectLayer),
         hasStar: Boolean(document.querySelector('.js-star-layer')),
@@ -649,7 +763,7 @@ import {
       });
     }
 
-    const PROCESSED_IDS_KEY = 'onightdivine_processed_remote_ids';
+    const PROCESSED_IDS_KEY = isPreview ? 'onightdivine_preview_processed_remote_ids' : 'onightdivine_processed_remote_ids';
     const processedRemoteIds = new Set(
       (() => {
         try {
@@ -678,6 +792,7 @@ import {
       }
 
       if (action === 'query-scene') {
+        if (isPreview) return;
         broadcastSceneState();
         if (syncCode) void saveCurrentSceneCloud(syncCode, currentFile, document.title);
         return;
@@ -690,9 +805,11 @@ import {
         }
       } else if (action === 'prev-page') {
         if (verseController && verseController.prev()) return;
+        if (introController && introController.prev()) return;
         goPrevPage();
       } else if (action === 'next-page') {
         if (verseController && verseController.next()) return;
+        if (introController && introController.next()) return;
         goNextPage();
       } else if (action === 'next-word' && verseController) {
         if (!verseController.nextWord()) goNextPage();
@@ -706,6 +823,8 @@ import {
         toggleLayer('.js-star-layer', document.querySelector('[data-action="star"]'));
       } else if (action === 'toggle-fade' || action === 'toggle-blackout') {
         toggleFade(document.querySelector('[data-action="fade"]'));
+      } else if (action === 'set-blackout' && payload) {
+        setBlackout(Boolean(payload.active), { persist: true, broadcast: false, syncCloud: false });
       } else if (action && action.startsWith('toggle-animal-')) {
         const animalKey = action.slice('toggle-animal-'.length);
         toggleLayer(`.js-animal-${animalKey}`);
@@ -792,10 +911,17 @@ import {
         handleAction(payload.action, payload);
       });
 
-      void saveCurrentSceneCloud(syncCode, currentFile, document.title);
+      if (!isPreview) {
+        subscribeBlackout(syncCode, (active) => {
+          setBlackout(active, { persist: true, broadcast: true, syncCloud: false });
+        });
+        void saveCurrentSceneCloud(syncCode, currentFile, document.title);
+      }
     }
 
-    broadcastSceneState();
+    if (!isPreview) {
+      broadcastSceneState();
+    }
   }
 
   document.addEventListener('DOMContentLoaded', () => {
@@ -803,6 +929,7 @@ import {
     buildSwitcher();
     setupHud();
     setupScriptPanel();
+    setupIntroBoxes();
     setupVerses();
     setupKeyboard();
     setupRemoteChannel();

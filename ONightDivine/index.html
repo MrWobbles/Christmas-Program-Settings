@@ -183,7 +183,8 @@
         <p class="subtitle">Title screen, 7 projection/shadow scenes, and production checklist</p>
       </div>
       <div class="header-actions">
-        <a class="btn btn--primary" href="./title.html">Launch Title Screen</a>
+        <a class="btn btn--primary" href="./intro.html">Launch Opening Slide</a>
+        <a class="btn" href="./title.html">Title Screen</a>
         <a class="btn" href="./script.html">Live Script Reader</a>
         <a class="btn" href="./scene1.html">Start Scene 1</a>
         <button type="button" class="btn" id="resetBtn">Reset Checklist</button>
@@ -218,6 +219,20 @@
     const syncCode = getSyncCodeFromUrl();
 
     const SCENES = [
+      {
+        id: 'intro',
+        title: 'Opening: The First Christmas Night',
+        href: './intro.html',
+        btnLabel: 'Open Intro Slide',
+        items: [
+          {
+            id: 'intro-boxes',
+            tag: 'Slide',
+            text: '3 highlighted boxes before title screen',
+            file: 'ONightDivine/intro.html'
+          }
+        ]
+      },
       {
         id: 'title',
         title: 'Title Screen',

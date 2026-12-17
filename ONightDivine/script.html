@@ -113,6 +113,16 @@
       background: var(--btn-hover);
     }
 
+    .ctrl-btn--danger {
+      background: #dc2626;
+      border-color: #f87171;
+      color: #ffffff;
+    }
+
+    .ctrl-btn--danger:hover {
+      background: #b91c1c;
+    }
+
     .ctrl-btn[aria-pressed="true"] {
       border-color: var(--focus-ring);
     }
@@ -213,6 +223,7 @@
         <button type="button" id="fontDownBtn" class="ctrl-btn" aria-label="Decrease text size">A-</button>
         <button type="button" id="fontUpBtn" class="ctrl-btn" aria-label="Increase text size">A+</button>
         <button type="button" id="themeBtn" class="ctrl-btn" aria-pressed="false">Light Mode</button>
+        <button type="button" id="blackoutBtn" class="ctrl-btn ctrl-btn--danger">Fade to Black</button>
       </div>
     </div>
     <div id="syncCodeBar" class="topbar__inner" style="margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px solid var(--border); display: none;">
@@ -230,7 +241,7 @@
 
   <script type="module">
     import { ONIGHT_DIVINE_SCRIPTS } from '../shared/onightdivine-script.ts';
-    import { getSyncCodeFromUrl, normalizeSyncCode, subscribeCurrentScene, subscribeNarrators } from '../shared/onightdivine-sync.ts';
+    import { getSyncCodeFromUrl, normalizeSyncCode, subscribeCurrentScene, subscribeNarrators, sendRemoteCommandCloud, subscribeBlackout, saveBlackoutCloud } from '../shared/onightdivine-sync.ts';
 
     const SCENE_TITLES = {
       'scene1.html': '1. The Annunciation (Mary’s House)',
@@ -405,11 +416,32 @@
       }
     });
 
-    if (typeof BroadcastChannel !== 'undefined') {
-      const channel = new BroadcastChannel('christmas-program-remote');
-      channel.addEventListener('message', (event) => {
+    const BLACKOUT_STORAGE_KEY = 'onightdivine_blackout_v1';
+    let isBlackoutActive = false;
+    try {
+      isBlackoutActive = localStorage.getItem(BLACKOUT_STORAGE_KEY) === '1';
+    } catch {
+      isBlackoutActive = false;
+    }
+
+    function updateBlackoutBtnUI(active) {
+      const btn = document.getElementById('blackoutBtn');
+      if (!btn) return;
+      btn.setAttribute('aria-pressed', String(active));
+      btn.textContent = active ? 'Unfade Screen' : 'Fade to Black';
+    }
+
+    const remoteChannel = typeof BroadcastChannel !== 'undefined'
+      ? new BroadcastChannel('christmas-program-remote')
+      : null;
+
+    if (remoteChannel) {
+      remoteChannel.addEventListener('message', (event) => {
         if (event.data?.type === 'scene-state') {
           handleIncomingScene(event.data.page, event.data.title);
+        } else if (event.data?.type === 'blackout-state') {
+          isBlackoutActive = Boolean(event.data.active);
+          updateBlackoutBtnUI(isBlackoutActive);
         } else if (event.data?.action === 'navigate-to' && event.data?.page) {
           handleIncomingScene(event.data.page, SCENE_TITLES[event.data.page] || event.data.page);
         } else if (event.data?.action === 'update-narrators') {
@@ -417,8 +449,25 @@
           renderScript(currentScene);
         }
       });
-      channel.postMessage({ action: 'query-scene' });
+      remoteChannel.postMessage({ action: 'query-scene' });
     }
+
+    document.getElementById('blackoutBtn')?.addEventListener('click', () => {
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const next = !isBlackoutActive;
+      isBlackoutActive = next;
+      try {
+        localStorage.setItem(BLACKOUT_STORAGE_KEY, next ? '1' : '0');
+      } catch {
+        // Ignore storage errors
+      }
+      updateBlackoutBtnUI(next);
+      remoteChannel?.postMessage({ id, action: 'set-blackout', active: next });
+      if (syncCode) {
+        void saveBlackoutCloud(syncCode, next);
+        void sendRemoteCommandCloud(syncCode, 'set-blackout', { active: next }, id);
+      }
+    });
 
     const syncBar = document.getElementById('syncCodeBar');
     const syncInput = document.getElementById('scriptSyncInput');
@@ -435,6 +484,16 @@
         if (state?.page) {
           handleIncomingScene(state.page, state.title);
         }
+      });
+
+      subscribeBlackout(syncCode, (active) => {
+        isBlackoutActive = active;
+        try {
+          localStorage.setItem(BLACKOUT_STORAGE_KEY, active ? '1' : '0');
+        } catch {
+          // Ignore storage errors
+        }
+        updateBlackoutBtnUI(active);
       });
     } else if (syncBar) {
       syncBar.style.display = 'flex';
@@ -454,6 +513,7 @@
 
     applyFontScale(fontScale);
     applyTheme(localStorage.getItem('onightdivine_script_light') === '1');
+    updateBlackoutBtnUI(isBlackoutActive);
     updateFollowUI();
     renderScript(currentScene);
   </script>

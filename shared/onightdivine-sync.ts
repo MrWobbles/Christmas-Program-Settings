@@ -73,6 +73,7 @@ export interface RemotePayload {
   x?: number;
   y?: number;
   page?: string;
+  active?: boolean;
   timestamp: number;
 }
 
@@ -100,7 +101,7 @@ export function subscribeRemoteCommands(syncCode: string, cb: (payload: RemotePa
 export async function sendRemoteCommandCloud(
   syncCode: string,
   action: string,
-  extra?: { x?: number; y?: number; page?: string },
+  extra?: { x?: number; y?: number; page?: string; active?: boolean },
   commandId?: string
 ): Promise<void> {
   const code = normalizeSyncCode(syncCode);
@@ -196,4 +197,20 @@ export async function saveAnimalLayoutCloud(
   const database = getDb();
   if (!database || !code) return;
   await set(ref(database, `onightdivine/${code}/animals/${animal}`), layout);
+}
+
+export function subscribeBlackout(syncCode: string, cb: (active: boolean) => void): () => void {
+  const code = normalizeSyncCode(syncCode);
+  const database = getDb();
+  if (!database || !code) return () => {};
+  return onValue(ref(database, `onightdivine/${code}/blackout`), (snap) => {
+    cb(Boolean(snap.val()));
+  });
+}
+
+export async function saveBlackoutCloud(syncCode: string, active: boolean): Promise<void> {
+  const code = normalizeSyncCode(syncCode);
+  const database = getDb();
+  if (!database || !code) return;
+  await set(ref(database, `onightdivine/${code}/blackout`), Boolean(active));
 }

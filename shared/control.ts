@@ -14,6 +14,8 @@ import {
   subscribeCurrentScene,
   subscribeAnimalsLayout,
   saveAnimalLayoutCloud,
+  subscribeBlackout,
+  saveBlackoutCloud,
   generateEasySyncCode,
   type AnimalLayout,
 } from './onightdivine-sync';
@@ -453,6 +455,61 @@ function updateAnimalPadUI(): void {
 let unsubNarrators: (() => void) | null = null;
 let unsubAnimals: (() => void) | null = null;
 let unsubCurrentScene: (() => void) | null = null;
+let unsubBlackout: (() => void) | null = null;
+
+const BLACKOUT_STORAGE_KEY = 'onightdivine_blackout_v1';
+let isBlackoutActive = false;
+try {
+  isBlackoutActive = localStorage.getItem(BLACKOUT_STORAGE_KEY) === '1';
+} catch {
+  isBlackoutActive = false;
+}
+
+function updateBlackoutButtonUI(active: boolean): void {
+  const btn = document.getElementById('onightBlackoutBtn');
+  if (!btn) return;
+  btn.classList.toggle('is-blackout-active', active);
+  btn.innerHTML = active
+    ? 'Unfade Screen<br><small>(Currently Black)</small>'
+    : 'Fade to Black<br><small>(B / F)</small>';
+}
+
+let lastPreviewSrc = '';
+function updateStagePreview(page: string, title?: string): void {
+  const frame = document.getElementById('stagePreviewFrame') as HTMLIFrameElement | null;
+  const label = document.getElementById('stagePreviewLabel');
+  if (label) {
+    label.textContent = title ? title.replace(/\s*—\s*O Night Divine$/i, '') : page;
+  }
+  if (!frame || !page) return;
+  const query = ['preview=1'];
+  if (state.currentCode) {
+    query.push(`sync-code=${encodeURIComponent(state.currentCode)}`);
+  }
+  const nextSrc = `../ONightDivine/${page}?${query.join('&')}`;
+  if (nextSrc !== lastPreviewSrc) {
+    lastPreviewSrc = nextSrc;
+    frame.src = nextSrc;
+  }
+}
+
+function initStagePreviewScaler(): void {
+  const box = document.getElementById('stagePreviewBox');
+  const frame = document.getElementById('stagePreviewFrame') as HTMLIFrameElement | null;
+  if (!box || !frame) return;
+  const updateScale = () => {
+    const scale = box.clientWidth / 1280;
+    if (scale > 0) {
+      frame.style.transform = `scale(${scale})`;
+    }
+  };
+  updateScale();
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(updateScale).observe(box);
+  } else {
+    window.addEventListener('resize', updateScale);
+  }
+}
 
 // Update UI based on connection state
 function updateConnectionUI(): void {
@@ -502,6 +559,10 @@ function updateConnectionUI(): void {
       unsubCurrentScene();
       unsubCurrentScene = null;
     }
+    if (unsubBlackout) {
+      unsubBlackout();
+      unsubBlackout = null;
+    }
     loadSavedCodes();
     renderRoomLinks();
   }
@@ -531,6 +592,7 @@ function renderRoomLinks(): void {
   const linkEntries: Array<[string, string]> =
     activePlay === 'ONightDivine'
       ? [
+          ['Opening Slide (First Screen)', 'ONightDivine/intro.html'],
           ['Title / Stage Screen', 'ONightDivine/title.html'],
           ['Live Script Reader', 'ONightDivine/script.html'],
           ['Hub & Checklist', 'ONightDivine/index.html'],
@@ -1216,6 +1278,7 @@ interface SceneCapabilities {
   page: string;
   title?: string;
   isSong?: boolean;
+  hasSteps?: boolean;
   hasAudio?: boolean;
   hasEffect?: boolean;
   hasStar?: boolean;
@@ -1290,6 +1353,7 @@ function renderActiveSceneScript(page: string): void {
 function applySceneCapabilities(caps: SceneCapabilities): void {
   currentONightPage = caps.page;
   currentONightCaps = caps;
+  updateStagePreview(caps.page, caps.title);
   const heading = document.getElementById('liveStageHeading');
   if (heading) {
     heading.textContent = caps.title
@@ -1438,6 +1502,20 @@ function syncONightNarratorsSubscription(): void {
       applySceneCapabilities(matched.caps);
     }
   });
+
+  if (unsubBlackout) {
+    unsubBlackout();
+    unsubBlackout = null;
+  }
+  unsubBlackout = subscribeBlackout(state.currentCode, (active) => {
+    isBlackoutActive = active;
+    try {
+      localStorage.setItem(BLACKOUT_STORAGE_KEY, active ? '1' : '0');
+    } catch {
+      // Ignore storage errors
+    }
+    updateBlackoutButtonUI(active);
+  });
 }
 
 // Initialize Play Mode (?play=ONightDivine or ?play=2025XMasTour)
@@ -1457,6 +1535,7 @@ function initPlayMode(): void {
     if (subtitle) subtitle.textContent = 'O Night Divine — Shadow Play Admin & Runner';
 
     const cues: Array<{ label: string; href: string; page: string; tag: string; caps: SceneCapabilities }> = [
+      { label: 'Opening: First Christmas Night', href: '../ONightDivine/intro.html', page: 'intro.html', tag: 'Intro', caps: { page: 'intro.html', title: 'Opening: First Christmas Night', hasSteps: true } },
       { label: 'Title Screen', href: '../ONightDivine/title.html', page: 'title.html', tag: 'Title', caps: { page: 'title.html', title: 'Title Screen' } },
       { label: 'Song 1: Amazing Grace', href: '../ONightDivine/song1-amazing-grace.html', page: 'song1-amazing-grace.html', tag: 'Prelude', caps: { page: 'song1-amazing-grace.html', title: 'Song 1: Amazing Grace', isSong: true, hasAudio: true, hasHud: true } },
       { label: '1. The Annunciation (Mary’s House)', href: '../ONightDivine/scene1.html', page: 'scene1.html', tag: 'Scene 1', caps: { page: 'scene1.html', title: '1. The Annunciation', hasEffect: true, hasHud: true } },
@@ -1516,8 +1595,10 @@ function initPlayMode(): void {
       }
     }
 
-    // Default to Title Screen buttons until an open stage tab reports its state
+    // Default to Opening Slide buttons until an open stage tab reports its state
     applySceneCapabilities(cues[0].caps);
+    initStagePreviewScaler();
+    updateBlackoutButtonUI(isBlackoutActive);
   } else {
     if (subtitle) subtitle.textContent = '2025 Christmas Tour — Remote control for all rooms';
   }
@@ -1528,6 +1609,9 @@ function initPlayMode(): void {
     remoteChannel.addEventListener('message', (event: MessageEvent) => {
       if (event.data?.type === 'scene-state') {
         applySceneCapabilities(event.data as SceneCapabilities);
+      } else if (event.data?.type === 'blackout-state') {
+        isBlackoutActive = Boolean(event.data.active);
+        updateBlackoutButtonUI(isBlackoutActive);
       }
     });
     document.querySelectorAll<HTMLButtonElement>('[data-remote-action]').forEach((btn) => {
@@ -1536,8 +1620,23 @@ function initPlayMode(): void {
         if (!action) return;
         const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
+        if (action === 'toggle-blackout') {
+          const next = !isBlackoutActive;
+          isBlackoutActive = next;
+          try {
+            localStorage.setItem(BLACKOUT_STORAGE_KEY, next ? '1' : '0');
+          } catch {
+            // Ignore storage errors
+          }
+          updateBlackoutButtonUI(next);
+          remoteChannel.postMessage({ id, action: 'set-blackout', active: next });
+          void saveBlackoutCloud(state.currentCode, next);
+          void sendRemoteCommandCloud(state.currentCode, 'set-blackout', { active: next }, id);
+          return;
+        }
+
         // Use idempotent navigate-to for scene-to-scene Prev/Next so it can never double-advance
-        if ((action === 'next-page' || action === 'prev-page') && getActivePlay() === 'ONightDivine' && !currentONightCaps.isSong && onightCueListRef.length) {
+        if ((action === 'next-page' || action === 'prev-page') && getActivePlay() === 'ONightDivine' && !currentONightCaps.isSong && !currentONightCaps.hasSteps && onightCueListRef.length) {
           const curIdx = onightCueListRef.findIndex((c) => c.page === currentONightPage);
           const delta = action === 'next-page' ? 1 : -1;
           const targetIdx = curIdx === -1 ? 0 : Math.max(0, Math.min(onightCueListRef.length - 1, curIdx + delta));

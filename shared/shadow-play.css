@@ -55,6 +55,87 @@ body.title-screen {
   display: block;
 }
 
+/* Opening 3-Box Slide */
+body.intro-screen {
+  background: radial-gradient(circle at 50% 30%, #131c36 0%, #050814 75%);
+  color: #f8fafc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.intro-stage {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(24px, 5vw, 64px);
+}
+
+.intro-boxes {
+  width: min(980px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(18px, 3vh, 32px);
+}
+
+.intro-box {
+  display: flex;
+  align-items: center;
+  gap: clamp(16px, 2.5vw, 28px);
+  padding: clamp(22px, 3.5vh, 38px) clamp(24px, 4vw, 44px);
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  color: rgba(226, 232, 240, 0.5);
+  transition:
+    transform 0.35s ease,
+    background-color 0.35s ease,
+    border-color 0.35s ease,
+    color 0.35s ease,
+    box-shadow 0.35s ease;
+  cursor: pointer;
+  user-select: none;
+}
+
+.intro-box__num {
+  flex-shrink: 0;
+  width: clamp(44px, 5vw, 64px);
+  height: clamp(44px, 5vw, 64px);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(1.3rem, 2.5vw, 2rem);
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: inherit;
+  transition: background-color 0.35s ease, border-color 0.35s ease, color 0.35s ease;
+}
+
+.intro-box__text {
+  font-size: clamp(1.6rem, 4vw, 3.2rem);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+}
+
+.intro-box.is-active {
+  background: rgba(251, 191, 36, 0.16);
+  border-color: #fbbf24;
+  color: #ffffff;
+  transform: scale(1.025);
+  box-shadow: 0 0 42px rgba(251, 191, 36, 0.28), inset 0 0 20px rgba(251, 191, 36, 0.08);
+}
+
+.intro-box.is-active .intro-box__num {
+  background: #fbbf24;
+  border-color: #fde68a;
+  color: #0f172a;
+}
+
 /* Hover-only Scene Switcher (matches projection-safe room-switcher pattern) */
 .scene-switcher {
   position: fixed;
